@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>팀장 보고서 템플릿</title>
+<!--
+  report-deck 템플릿. 이 파일을 복사해서 내용만 바꾼다.
+  - 슬라이드 1장 = <section class="slide"> 하나. 1280×720 고정.
+  - 아래 숫자와 문장은 전부 "예시"다. 반드시 실제 데이터로 바꾼다.
+  - 막대 높이/길이는 style="--h:NN%" / "--w:NN%" 로 준다. (값 ÷ 그 차트의 최댓값 × 100)
+  - 외부 파일·CDN 없이 이 파일 하나로 열린다. 브라우저 인쇄(Ctrl/Cmd+P) → PDF 저장하면 한 장씩 나온다.
+-->
+<style>
+:root{
+  --ink:#1D1A16;        /* 본문 글자 */
+  --ink2:#5E5850;       /* 보조 글자 */
+  --ink3:#9A928A;       /* 흐린 글자 */
+  --paper:#F2EEE7;      /* 본문 배경 */
+  --card:#E4DACB;       /* 카드 배경 */
+  --card2:#D9CFC2;      /* 표 머리 */
+  --night:#1C1813;      /* 표지 배경 */
+  --cream:#F4EFE6;      /* 표지 글자 */
+  --accent:#CF6A4C;     /* 강조: 이번 달, 핵심 숫자 */
+  --accent2:#E08C6C;
+  --accent3:#EFC6B4;
+  --good:#3F6B4A;       /* 좋아짐 */
+  --bad:#A83A32;        /* 나빠짐 */
+  --gray:#B5ADA7;       /* 지난 기간 막대 */
+  --rule:#CFC6BA;
+  --sans:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --serif:"AppleMyungjo","Nanum Myeongjo","Batang","Noto Serif KR",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#8C857D}
+body{font-family:var(--sans);color:var(--ink);padding:24px 0;display:flex;flex-direction:column;align-items:center;gap:24px}
+.slide{width:1280px;height:720px;position:relative;overflow:hidden;background:var(--paper);flex:none;
+  box-shadow:0 6px 24px rgba(0,0,0,.25)}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:none;padding:0;gap:0;display:block}
+  .slide{box-shadow:none;break-after:page;transform:none!important;margin:0!important}
+}
+
+/* ---------- 공통 머리·꼬리 ---------- */
+.hd{position:absolute;left:44px;right:44px;top:0;height:48px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1.5px solid var(--rule)}
+.hd .crumb{font-family:var(--serif);font-size:16px;color:var(--ink3)}
+.hd .crumb b{font-weight:400;color:var(--accent);margin-left:6px;padding-left:8px;border-left:1.5px solid var(--accent)}
+.hd .brand{font-weight:800;font-size:15px;letter-spacing:.12em;color:var(--accent)}
+.body{position:absolute;left:58px;right:58px;top:72px;bottom:56px;display:flex;flex-direction:column}
+.ttl{font-size:38px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.lede{font-family:var(--serif);font-style:italic;font-size:19px;color:var(--ink2);margin-top:10px;line-height:1.4}
+.main{flex:1;min-height:0;margin-top:30px;display:flex;flex-direction:column}
+.foot{position:absolute;left:58px;bottom:22px;font-family:var(--serif);font-size:13px;color:var(--ink3)}
+
+/* ---------- 표지·마지막 장 (어두운 배경) ---------- */
+.dark{background:var(--night);color:var(--cream)}
+.cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--accent)}
+.cover .l{position:absolute;left:40px;top:70px;width:690px}
+.cover .brand{font-weight:800;font-size:20px;letter-spacing:.12em;color:var(--accent);padding-bottom:20px;border-bottom:1.5px solid #3A342C}
+.cover h1{font-size:82px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin-top:34px}
+.cover .when{font-size:58px;font-weight:800;color:var(--accent);margin-top:6px;letter-spacing:-.01em}
+.cover .sub{font-family:var(--serif);font-style:italic;font-size:19px;color:#CFC6B8;margin-top:22px;padding-bottom:26px;border-bottom:1.5px solid #3A342C}
+.cover .disc{font-family:var(--serif);font-size:14px;color:#6E665C;margin-top:22px;line-height:1.6}
+.cover .date{position:absolute;left:40px;bottom:46px;font-family:var(--serif);font-size:16px;color:#A79E92}
+.cover .r{position:absolute;left:812px;right:44px;top:210px}
+.cover .m{padding:12px 0 14px;border-bottom:1.5px solid #3A342C}
+.cover .m:last-child{border-bottom:0}
+.cover .m .lab{font-size:15px;color:#A79E92}
+.cover .m .num{font-size:52px;font-weight:800;color:var(--accent);letter-spacing:-.01em;line-height:1.15;margin-top:4px}
+.cover .m .dl{font-size:15px;font-weight:700;color:#5F9A6E;margin-top:2px}
+.cover .m .dl.bad{color:#D0675C}
+.end{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.end .brand{font-weight:800;font-size:40px;letter-spacing:.12em;color:var(--accent)}
+.end .sub{font-family:var(--serif);font-style:italic;font-size:20px;color:#A79E92}
+
+/* ---------- 핵심 숫자 카드 ---------- */
+.kpis{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:22px}
+.kpi{background:var(--card);border-radius:8px;border-top:10px solid var(--accent);display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 16px 22px}
+.kpi.g{border-top-color:var(--good)}
+.kpi .lab{font-size:18px;font-weight:700;color:var(--ink2)}
+.kpi .num{margin-top:auto;font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.kpi .sub{font-family:var(--serif);font-size:15px;color:var(--ink3);margin-top:8px;margin-bottom:auto}
+.kpi .dl{width:100%;border-top:1.5px solid var(--rule);padding-top:16px;font-size:18px;font-weight:800;color:var(--accent)}
+.kpi .dl.g{color:var(--good)}
+
+/* ---------- 표 ---------- */
+.tbl{width:100%;border-collapse:collapse;font-size:20px;line-height:1.3}
+.tbl th,.tbl td{padding:15px 22px;text-align:right;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl thead th{background:var(--card2);font-weight:700;color:var(--ink2);padding-top:14px;padding-bottom:14px}
+.tbl thead th:first-child{border-radius:8px 0 0 0}
+.tbl thead th:last-child{border-radius:0 8px 0 0}
+.tbl thead th.cur{background:var(--accent);color:#fff}
+.tbl tbody tr:nth-child(odd){background:#EAE4DB}
+.tbl td{color:var(--ink2)}
+.tbl td.cur{background:rgba(207,106,76,.14);color:var(--ink);font-weight:700}
+.tbl tr.sum td{background:var(--card);color:var(--ink);font-weight:800}
+.tbl tr.sum td.cur{background:rgba(207,106,76,.28)}
+.tbl .up{color:var(--bad);font-weight:700}
+.tbl .dn{color:var(--good);font-weight:700}
+
+/* ---------- 2단 패널 ---------- */
+.panels{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.panel{background:var(--card);border-radius:10px;padding:24px 26px;display:flex;flex-direction:column;min-height:0}
+.ptitle{font-size:20px;font-weight:800;color:var(--ink2);margin-bottom:16px}
+.pfoot{margin-top:auto;border-top:1.5px solid var(--rule);padding-top:12px;display:flex;justify-content:space-between;font-size:15px;color:var(--ink3)}
+.pfoot b{color:var(--ink);font-weight:800}
+
+/* 세로 막대: 값 라벨, 막대, x축 라벨 */
+.vbars{flex:1;min-height:0;display:flex;align-items:flex-end;gap:18px;border-bottom:2px solid #9C948B;padding:0 8px}
+.vb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.vb .val{font-size:17px;font-weight:800;margin-bottom:6px;white-space:nowrap}
+.vb .bar{width:100%;max-width:110px;height:var(--h);background:var(--gray);border-radius:8px 8px 0 0}
+.vb.cur .bar{background:var(--accent)}
+.vx{display:flex;gap:18px;padding:8px 8px 0}
+.vx span{flex:1;text-align:center;font-size:16px;color:var(--ink2)}
+
+/* 가로 막대 */
+.hbars{display:flex;flex-direction:column;gap:22px;margin-top:8px}
+.hb{display:grid;grid-template-columns:110px 1fr 120px;align-items:center;gap:12px}
+.hb .lab{font-family:var(--serif);font-size:16px;color:var(--ink2);white-space:nowrap}
+.hb .track{display:block;height:26px;background:#EDE7DE;border-radius:13px;overflow:hidden}
+.hb .fill{display:block;height:100%;width:var(--w);background:var(--gray);border-radius:13px}
+.hb.cur .fill{background:var(--accent)}
+.hb.over .fill{background:var(--bad)}
+.hb .v{font-size:16px;font-weight:700;text-align:right;white-space:nowrap}
+
+/* 확인한 건 목록 */
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:96px 1fr 140px 112px;align-items:center;gap:14px;padding:11px 14px;font-size:17px;border-bottom:1.5px solid var(--rule)}
+.row:nth-child(odd){background:#EAE4DB}
+.row .d{font-family:var(--serif);color:var(--ink3)}
+.row .w{font-weight:700}
+.row .w small{display:block;font-weight:400;font-size:14px;color:var(--ink3);margin-top:2px}
+.row .a{text-align:right;font-weight:700;white-space:nowrap}
+.tag{justify-self:end;font-size:14px;font-weight:800;padding:4px 12px;border-radius:20px;white-space:nowrap;background:var(--good);color:#fff}
+.tag.x{background:var(--bad)}
+.tag.q{background:var(--gray);color:var(--ink)}
+
+/* 다음 달 할 일 */
+.acts{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.act{background:var(--card);border-radius:10px;padding:26px 24px;display:flex;flex-direction:column;gap:12px;border-top:10px solid var(--accent)}
+.act .n{font-size:40px;font-weight:800;color:var(--accent);line-height:1}
+.act .h{font-size:22px;font-weight:800;line-height:1.3}
+.act .p{font-family:var(--serif);font-size:16px;color:var(--ink2);line-height:1.5}
+.act .who{margin-top:auto;font-size:15px;font-weight:700;color:var(--ink3)}
+</style>
+</head>
+<body>
+
+<!-- 1 · 표지: 왼쪽 제목, 오른쪽 핵심 숫자 3개 -->
+<section class="slide dark cover">
+  <div class="l">
+    <div class="brand">ONGYUL LIVING</div>
+    <h1>마케팅팀<br>지출 보고</h1>
+    <div class="when">2026년 10월</div>
+    <div class="sub">팀장 보고 · 법인카드 대조 완료</div>
+    <div class="disc">팀원 제출 내역과 법인카드 사용 내역을 맞춰 본 결과입니다.<br>개인 결제는 합계에서 제외했습니다.</div>
+  </div>
+  <div class="date">2026년 11월 3일 · 작성 마케팅팀</div>
+  <div class="r">
+    <div class="m"><div class="lab">10월 총 지출</div><div class="num">0,000,000원</div><div class="dl bad">+0.0% 전월 대비</div></div>
+    <div class="m"><div class="lab">예산 집행률</div><div class="num">00.0%</div><div class="dl">예산 0,000만원 중</div></div>
+    <div class="m"><div class="lab">돌려받을 개인 결제</div><div class="num">0,000원</div><div class="dl">0건</div></div>
+  </div>
+</section>
+
+<!-- 2 · 핵심 숫자 카드: 3~5개. 좋아진 숫자는 kpi g / dl g -->
+<section class="slide">
+  <div class="hd"><span class="crumb">10월 지출 보고<b>01</b></span><span class="brand">ONGYUL LIVING</span></div>
+  <div class="body">
+    <div class="ttl">10월 핵심 숫자</div>
+    <div class="lede">결론 한 줄. 예: 총액은 전월보다 줄었고, 광고비가 전체의 절반을 차지했습니다.</div>
+    <div class="main">
+      <div class="kpis">
+        <div class="kpi"><div class="lab">총 지출</div><div class="num">0,000만원</div><div class="sub">팀원 0명 · 0건</div><div class="dl">+0.0% 전월 대비</div></div>
+        <div class="kpi g"><div class="lab">예산 집행률</div><div class="num">00%</div><div class="sub">월 예산 0,000만원</div><div class="dl g">예산 안</div></div>
+        <div class="kpi"><div class="lab">최대 항목</div><div class="num">광고비</div><div class="sub">0,000만원 · 00%</div><div class="dl">+0.0% 전월 대비</div></div>
+        <div class="kpi g"><div class="lab">확인한 건</div><div class="num">0건</div><div class="sub">팀원 답으로 처리</div><div class="dl g">미확인 0건</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">단위: 원 · 팀원 제출 내역과 법인카드 사용 내역 기준</div>
+</section>
+
+<!-- 3 · 항목별 표: 이번 달 열에 cur, 합계 행에 sum. 증가 up(빨강) / 감소 dn(초록) -->
+<section class="slide">
+  <div class="hd"><span class="crumb">10월 지출 보고<b>02</b></span><span class="brand">ONGYUL LIVING</span></div>
+  <div class="body">
+    <div class="ttl">항목별 지출</div>
+    <div class="lede">결론 한 줄. 예: 광고비와 회식비가 늘고, 외주비가 줄었습니다.</div>
+    <div class="main">
+      <table class="tbl">
+        <thead><tr><th>항목</th><th>9월</th><th class="cur">10월</th><th>증감</th><th>증감률</th></tr></thead>
+        <tbody>
+          <tr><td>광고비</td><td>0,000,000</td><td class="cur">0,000,000</td><td class="up">+000,000</td><td class="up">+0.0%</td></tr>
+          <tr><td>외주비</td><td>0,000,000</td><td class="cur">0,000,000</td><td class="dn">−000,000</td><td class="dn">−0.0%</td></tr>
+          <tr><td>회식비</td><td>000,000</td><td class="cur">000,000</td><td class="up">+00,000</td><td class="up">+0.0%</td></tr>
+          <tr><td>교통비</td><td>000,000</td><td class="cur">000,000</td><td class="dn">−00,000</td><td class="dn">−0.0%</td></tr>
+          <tr><td>소모품</td><td>000,000</td><td class="cur">000,000</td><td class="up">+00,000</td><td class="up">+0.0%</td></tr>
+          <tr class="sum"><td>합계</td><td>00,000,000</td><td class="cur">00,000,000</td><td class="dn">−000,000</td><td class="dn">−0.0%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="foot">단위: 원 · 개인 결제 제외</div>
+</section>
+
+<!-- 4 · 차트 2단: 왼쪽 세로 막대(기간 비교), 오른쪽 가로 막대(예산 대비) -->
+<section class="slide">
+  <div class="hd"><span class="crumb">10월 지출 보고<b>03</b></span><span class="brand">ONGYUL LIVING</span></div>
+  <div class="body">
+    <div class="ttl">지출 흐름과 예산</div>
+    <div class="lede">결론 한 줄. 예: 석 달째 줄고 있고, 모든 항목이 예산 안에 있습니다.</div>
+    <div class="main">
+      <div class="panels">
+        <div class="panel">
+          <div class="ptitle">월별 총 지출</div>
+          <div class="vbars">
+            <div class="vb"><div class="val">0,000만</div><div class="bar" style="--h:80%"></div></div>
+            <div class="vb"><div class="val">0,000만</div><div class="bar" style="--h:100%"></div></div>
+            <div class="vb"><div class="val">0,000만</div><div class="bar" style="--h:90%"></div></div>
+            <div class="vb cur"><div class="val">0,000만</div><div class="bar" style="--h:85%"></div></div>
+          </div>
+          <div class="vx"><span>7월</span><span>8월</span><span>9월</span><span>10월</span></div>
+          <div class="pfoot"><span>전월 대비</span><b>−0.0%</b></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">항목별 예산 집행률</div>
+          <div class="hbars">
+            <div class="hb cur"><span class="lab">광고비</span><span class="track"><span class="fill" style="--w:92%"></span></span><span class="v">92%</span></div>
+            <div class="hb"><span class="lab">외주비</span><span class="track"><span class="fill" style="--w:70%"></span></span><span class="v">70%</span></div>
+            <div class="hb over"><span class="lab">회식비</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="v">108%</span></div>
+            <div class="hb"><span class="lab">교통비</span><span class="track"><span class="fill" style="--w:55%"></span></span><span class="v">55%</span></div>
+            <div class="hb"><span class="lab">소모품</span><span class="track"><span class="fill" style="--w:40%"></span></span><span class="v">40%</span></div>
+          </div>
+          <div class="pfoot"><span>전체 집행률</span><b>00.0%</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">예산 초과 항목은 빨간 막대 · 100% 넘으면 막대는 끝까지 채우고 숫자로 표시</div>
+</section>
+
+<!-- 5 · 확인한 건과 처리 결과: tag(반영) / tag x(제외) / tag q(확인 중) -->
+<section class="slide">
+  <div class="hd"><span class="crumb">10월 지출 보고<b>04</b></span><span class="brand">ONGYUL LIVING</span></div>
+  <div class="body">
+    <div class="ttl">확인한 건과 처리 결과</div>
+    <div class="lede">결론 한 줄. 예: 안 맞는 0건을 팀원에게 확인해 모두 처리했습니다.</div>
+    <div class="main">
+      <div class="rows">
+        <div class="row"><span class="d">10/00</span><span class="w">팀 회식<small>두 명이 같이 올림 → 한 번만 반영</small></span><span class="a">000,000원</span><span class="tag">반영</span></div>
+        <div class="row"><span class="d">10/00</span><span class="w">광고 결제<small>카드에만 있음 → 제출 누락, 광고비로 반영</small></span><span class="a">000,000원</span><span class="tag">반영</span></div>
+        <div class="row"><span class="d">10/00</span><span class="w">개인 구독<small>개인 결제를 법카로 → 돌려받을 것</small></span><span class="a">0,000원</span><span class="tag x">제외</span></div>
+        <div class="row"><span class="d">10/00</span><span class="w">택시<small>같은 금액이지만 각자 탐 → 둘 다 반영</small></span><span class="a">00,000원</span><span class="tag">반영</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">법인카드 내역과 팀원 제출 내역 대조 결과</div>
+</section>
+
+<!-- 6 · 다음 달에 할 일: 카드 3개 -->
+<section class="slide">
+  <div class="hd"><span class="crumb">10월 지출 보고<b>05</b></span><span class="brand">ONGYUL LIVING</span></div>
+  <div class="body">
+    <div class="ttl">다음 달에 할 일</div>
+    <div class="lede">결론 한 줄. 예: 개인 결제 회수와 제출 누락 방지가 우선입니다.</div>
+    <div class="main">
+      <div class="acts">
+        <div class="act"><div class="n">01</div><div class="h">개인 결제 회수</div><div class="p">법카로 잘못 결제한 0건, 0,000원을 돌려받습니다.</div><div class="who">담당 · 이름</div></div>
+        <div class="act"><div class="n">02</div><div class="h">제출 누락 방지</div><div class="p">카드에만 있던 결제가 0건 있었습니다. 결제 당일 시트에 적도록 안내합니다.</div><div class="who">담당 · 이름</div></div>
+        <div class="act"><div class="n">03</div><div class="h">예산 초과 항목 점검</div><div class="p">회식비가 예산을 넘었습니다. 다음 달 계획을 미리 받습니다.</div><div class="who">담당 · 이름</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">다음 보고: 2026년 12월 첫 주</div>
+</section>
+
+<!-- 7 · 마지막 장 -->
+<section class="slide dark end">
+  <div class="brand">ONGYUL LIVING</div>
+  <div class="sub">마케팅팀 · 2026년 10월 지출 보고</div>
+</section>
+
+<script>
+// 화면 폭에 맞춰 슬라이드를 줄여서 보여준다 (인쇄할 때는 원래 크기)
+function fit(){const s=Math.min(1,(innerWidth-32)/1280);document.querySelectorAll('.slide').forEach(e=>{e.style.transform=s<1?`scale(${s})`:'';e.style.transformOrigin='top center';e.style.marginBottom=s<1?`${-720*(1-s)}px`:''})}
+addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
