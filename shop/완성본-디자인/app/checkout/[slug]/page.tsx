@@ -134,7 +134,7 @@ async function Checkout({ params }: Pick<PageProps<"/checkout/[slug]">, "params"
               {formatPrice(product.price)} 결제하기
             </button>
             <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-              구글 계정으로 로그인한 뒤 토스페이먼츠로 결제해요.
+              이메일로 로그인한 뒤 토스페이먼츠로 결제해요.
             </p>
           </div>
         </aside>
