@@ -36,7 +36,9 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 - .claude/agents/ 에 office_dept 가 적힌 직원 파일이 이미 있으면 부서 목록 표에 그 부서들을 채운다.
 
 ## 5단계: CLAUDE.md 에 연결하기
-- 맨 위 CLAUDE.md (없으면 claude.md) 에 `@office/회사규칙.md` 줄이 없으면 맨 끝에 아래 두 줄을 붙인다. 2단계에서 새로 깐 CLAUDE.md 에는 이미 들어 있다.
+- 클로드 코드가 실제로 읽는 규칙 파일을 찾는다. 맨 위 CLAUDE.md, 그다음 .claude/CLAUDE.md 순서다 (맥은 대소문자를 가리지 않아 claude.md 도 같다).
+- 그 파일이 바로가기(심볼릭 링크)면 가리키는 진짜 파일에 붙인다. 가리키는 곳이 없는 깨진 바로가기는 건드리지 않고 다음 후보로 간다. 깨진 바로가기에 쓰면 엉뚱한 곳에 새 파일이 생긴다.
+- 찾은 파일에 `@office/회사규칙.md` 줄이 없으면 맨 끝에 아래 두 줄을 붙인다. 2단계에서 새로 깐 CLAUDE.md 에는 이미 들어 있다.
 
 ```
 ## AI 오피스
