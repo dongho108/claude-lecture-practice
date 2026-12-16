@@ -13,6 +13,7 @@
     --font:"Galmuri11","Galmuri9","DungGeunMo",ui-monospace,Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
+  html{scrollbar-gutter:stable}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px}
   body{display:flex;flex-direction:column;min-height:100vh}
   button{font-family:var(--font);font-size:13px;cursor:pointer;color:var(--ink);background:var(--panel2);
@@ -41,8 +42,9 @@
   .clock{font-size:20px;color:var(--ink);text-shadow:2px 2px 0 #000;min-width:72px;text-align:right}
 
   main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;padding:12px;min-height:0}
-  #stage{position:relative;background:#000;border:4px solid #000;box-shadow:0 0 0 4px var(--line),0 10px 30px #0009;align-self:start}
-  #cv{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:default}
+  #stage{position:relative;background:#000;border:4px solid #000;box-shadow:0 0 0 4px var(--line),0 10px 30px #0009;align-self:start;justify-self:center}
+  /* 캔버스 크기는 스크립트가 화면 픽셀에 맞춰 정한다(fitCanvas) */
+  #cv{display:block;image-rendering:pixelated;cursor:default}
   #hint{position:absolute;inset:auto 16px 16px 16px;background:#000d;border:3px solid var(--gold);padding:12px 14px;line-height:1.6;display:none}
   #hint b{color:var(--gold)}
   #hint .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -78,7 +80,7 @@
   body.bare header,body.bare aside,body.bare footer{display:none}
   body.bare main{grid-template-columns:1fr;padding:0}
   body.bare #stage{border:0;box-shadow:none}
-  @media (max-width:1100px){main{grid-template-columns:1fr}aside{max-height:none}}
+  @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}aside{max-height:none}}
 </style>
 </head>
 <body>
@@ -177,7 +179,9 @@ const BLOG = [
    가운데: 복도, 아래로 내려가는 큰 복도
    아래쪽: 부서 방. 왼쪽 오른쪽 중 짧은 쪽에 차곡차곡 쌓인다. 방 하나에 책상 4개씩 한 줄.
    ===================================================================== */
-const T = 16, COLS = 32, W = COLS*T, S = 4; // S: 화면 확대 배율
+const T = 16, COLS = 32, W = COLS*T;
+// K: 도면의 점 1개를 실제 화면 픽셀 몇 개로 그릴지. 창 크기와 화면 배율(devicePixelRatio)에 맞춰 fitCanvas 가 정한다.
+let K = 4, DPR = 1;
 let ROWS = 15, H = ROWS*T;
 let ROOMS = {}, DOORS = [], DESKS = {}, DECOR = [], DEPT_ROOMS = [], PLACE = null;
 let grid = [], blocked = [], LOUNGE_SPOTS = [];
@@ -186,9 +190,9 @@ const DEPT_FLOORS = [["#4c5d7a","#52647f"],["#3f6b62","#447168"],["#5b4a7a","#61
 
 function layout(depts){
   ROOMS = {
-    B:{x0:1,y0:1,x1:9,y1:6,   name:"팀장실", floor:["#7a2f3a","#823541"]},
-    L:{x0:11,y0:1,x1:22,y1:6, name:"라운지", floor:["#9a7550","#916c47"]},
-    V:{x0:24,y0:1,x1:30,y1:6, name:"서버실", floor:["#2a3140","#2f3747"]},
+    B:{x0:1,y0:1,x1:9,y1:6,   name:"팀장실", tagX:81, floor:["#7a2f3a","#823541"]},
+    L:{x0:11,y0:1,x1:22,y1:6, name:"라운지", tagX:229, floor:["#9a7550","#916c47"]},
+    V:{x0:24,y0:1,x1:30,y1:6, name:"서버실", tagX:441, floor:["#2a3140","#2f3747"]},
     ".":{x0:1,y0:8,x1:30,y1:9,name:"",       floor:["#8a6a4a","#80613f"]},
   };
   DOORS = [[5,7],[15,7],[16,7],[27,7]];
@@ -310,15 +314,77 @@ function sprite(look, dir, frame, key){
    4. 캔버스 준비 + 정적 배경
    ===================================================================== */
 const cv = document.getElementById("cv");
-cv.width = W*S; cv.height = H*S;
 const ctx = cv.getContext("2d");
-const bg = document.createElement("canvas"); bg.width=W*S; bg.height=H*S;
+const bg = document.createElement("canvas");
 const FONT = '"Galmuri11","Galmuri9","DungGeunMo",ui-monospace,Menlo,monospace';
 
-function px(g,c,x,y,w,h){ g.fillStyle=c; g.fillRect(x,y,w,h); }
+/* 캔버스를 실제 화면 픽셀 수만큼 크게 만든다.
+   예전에는 2048px 짜리 그림을 창 크기에 맞춰 늘리고 줄여서, 점이 빠지거나 글씨가 뭉개졌다.
+   이제는 화면 픽셀 하나에 캔버스 픽셀 하나가 맞도록 그린다.
+   남는 자리가 10% 이하이면 정수 배율(점 크기가 모두 같음), 아니면 칸을 꽉 채우는 배율을 쓴다. */
+function stageWidth(){
+  const main = document.querySelector("main"), st = document.getElementById("stage");
+  const col = parseFloat(getComputedStyle(main).gridTemplateColumns) || main.clientWidth;
+  const cs = getComputedStyle(st);
+  return Math.max(160, col - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth));
+}
+function fitCanvas(force){
+  const dpr = window.devicePixelRatio || 1;
+  const s = stageWidth()*dpr / W, n = Math.floor(s);
+  const k = (n>=1 && n/s>=0.9) ? n : s;
+  if (!force && Math.abs(k-K)<1e-6 && dpr===DPR && cv.height===Math.round(H*k)) return false;
+  K = k; DPR = dpr;
+  cv.width = bg.width = Math.round(W*K); cv.height = bg.height = Math.round(H*K);
+  cv.style.width = (cv.width/DPR)+"px"; cv.style.height = (cv.height/DPR)+"px";
+  return true;
+}
+
+// 도면 좌표(논리 픽셀)로 사각형을 그린다. 모서리를 화면 픽셀에 맞춰 반올림해서 흐린 테두리가 생기지 않는다.
+function px(g,c,x,y,w,h){
+  const X=Math.round(x*K), Y=Math.round(y*K);
+  g.fillStyle=c; g.fillRect(X,Y,Math.round((x+w)*K)-X,Math.round((y+h)*K)-Y);
+}
+// 화면 픽셀 좌표로 사각형을 그린다(글씨 바탕용).
+function dpx(g,c,x,y,w,h){ g.fillStyle=c; g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
+// 도트 캐릭터 같은 작은 그림을 도면 좌표에 붙인다. flip 이면 좌우를 뒤집는다.
+function blit(g,img,x,y,flip){
+  const X=Math.round(x*K), Y=Math.round(y*K), w=Math.round((x+img.width)*K)-X, h=Math.round((y+img.height)*K)-Y;
+  if (flip){ g.save(); g.translate(X+w,Y); g.scale(-1,1); g.drawImage(img,0,0,w,h); g.restore(); }
+  else g.drawImage(img,X,Y,w,h);
+}
+
+/* 글씨. 갈무리11 글꼴은 12px 의 배수에서 글자 점이 화면 픽셀에 딱 맞아 또렷하다.
+   그래서 글씨 크기를 12의 배수 화면 픽셀로 고르고, 화면에서 12px 보다 작아지지 않게 한다.
+   l 은 도면 기준 대략의 글씨 크기(논리 픽셀). 돌려주는 u 는 글꼴의 점 1개 크기(화면 픽셀). */
+function useFont(g, l){
+  const size = 12*Math.max(Math.ceil(DPR), Math.round(l*K/12));
+  g.font = `${size}px ${FONT}`; g.textBaseline = "alphabetic";
+  return size/12;
+}
+// 글씨가 maxW(화면 픽셀)를 넘으면 뒤를 잘라 "…"을 붙인다.
+function fitText(g, text, maxW){
+  if (g.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length>1 && g.measureText(t+"…").width > maxW) t = t.slice(0,-1);
+  return t+"…";
+}
+// 어두운 바탕 위 글씨 팻말. (x: 가운데 x, opts.left 면 왼쪽 x, top: 위쪽 y, 모두 화면 픽셀). 팻말 크기를 돌려준다.
+function tag(g, text, x, top, l, color, opts){
+  opts = opts||{};
+  const u = useFont(g,l);
+  if (opts.maxW) text = fitText(g, text, opts.maxW);
+  const tw = Math.round(g.measureText(text).width), w = tw+4*u, h = 14*u;
+  const left = Math.round(opts.left ? x : x - w/2), t = Math.round(top);
+  if (opts.frame) dpx(g, opts.frame, left-u, t-u, w+2*u, h+2*u);
+  dpx(g, opts.bg||"#000000b3", left, t, w, h);
+  g.fillStyle = color; g.fillText(text, left+2*u, t+12*u);
+  return {w, h, u};
+}
+
 function drawBackground(){
   const g = bg.getContext("2d");
-  g.setTransform(S,0,0,S,0,0); g.imageSmoothingEnabled=false;
+  g.setTransform(1,0,0,1,0,0); g.imageSmoothingEnabled=false;
+  g.clearRect(0,0,bg.width,bg.height);
   px(g,"#0d0b14",0,0,W,H);
   for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++){
     const k=grid[y][x], X=x*T, Y=y*T;
@@ -348,21 +414,17 @@ function drawBackground(){
     const X=PLACE.x0*T+4, Y=PLACE.y0*T+4, w=13*T-8, h=3*T-8;
     for (let i=0;i<w;i+=6){ px(g,"#5a5170",X+i,Y,3,1); px(g,"#5a5170",X+i,Y+h,3,1); }
     for (let i=0;i<h;i+=6){ px(g,"#5a5170",X,Y+i,1,3); px(g,"#5a5170",X+w,Y+i,1,3); }
-    g.font = `6px ${FONT}`; g.textBaseline="top"; g.textAlign="center"; g.fillStyle="#cfc8e6";
-    g.fillText("다음 부서 자리", X+w/2, Y+10);
-    g.font = `5px ${FONT}`; g.fillStyle="#8f87a8";
-    g.fillText("새 주제를 시키면 여기에 부서가 생겨요", X+w/2, Y+22); g.textAlign="left";
+    // 두 줄 안내문을 점선 상자 가운데에 놓는다
+    const maxW = (w-8)*K;
+    const u1 = useFont(g,8); const l1 = fitText(g,"다음 부서 자리",maxW), w1 = g.measureText(l1).width;
+    const u2 = useFont(g,6); const l2 = fitText(g,"새 주제를 시키면 여기에 부서가 생겨요",maxW), w2 = g.measureText(l2).width;
+    const total = 11*u1 + 5*u2 + 13*u2, top = Math.round((Y+h/2)*K - total/2), cx = (X+w/2)*K;
+    useFont(g,8); g.fillStyle="#cfc8e6"; g.fillText(l1, Math.round(cx-w1/2), top+11*u1);
+    useFont(g,6); g.fillStyle="#8f87a8"; g.fillText(l2, Math.round(cx-w2/2), top+11*u1+5*u2+11*u2);
   }
   // 문틀 그림자
   for (const [x,y] of DOORS){ px(g,"#00000033",x*T,y*T,T,3); }
   // 창문 자리 표시(하늘은 매 프레임)
-  // 방 이름 팻말
-  g.font = `6px ${FONT}`; g.textBaseline="top";
-  for (const r of Object.values(ROOMS)){ if(!r.name) continue;
-    const room=DEPT_ROOMS.find(d=>ROOMS[d.key]===r), label=room? r.name+" "+room.count+"명" : r.name;
-    const tx=r.x0*T+3, ty=r.y1*T+8, w=g.measureText(label).width+6;
-    px(g,"#000000aa",tx-2,ty-1,w,9); g.fillStyle=room?"#ffd166":"#f3ecdc"; g.fillText(label,tx+1,ty);
-  }
   // 책상 + 의자
   for (const [id,d] of Object.entries(DESKS)){
     const w=(d.w||2)*T, X=d.x*T, Y=d.y*T;
@@ -380,6 +442,20 @@ function drawBackground(){
   }
   // 장식
   for (const d of DECOR) drawDecor(g,d);
+  drawRoomTags(g);
+}
+/* 방 이름 팻말. 예전에는 방 안 왼쪽 아래 바닥에 적어서 화분에 가려 잘렸다.
+   이제는 방 위쪽 벽에 문패처럼 걸고, 장식보다 나중에 그린다.
+   위쪽 줄 방(팀장실, 라운지, 서버실)은 창문 사이 빈 벽에 건다(tagX: 팻말 가운데 x). */
+function drawRoomTags(g){
+  for (const [key,r] of Object.entries(ROOMS)){ if(!r.name) continue;
+    const room = DEPT_ROOMS.find(d=>d.key===key), label = room ? r.name+" "+room.count+"명" : r.name;
+    const wallTop = (r.y0-1)*T, h = 14*useFont(g,7);
+    const top = Math.round((wallTop+10.5)*K - h/2);
+    const opts = {bg:"#1b1626", frame:"#000", maxW:(r.x1-r.x0)*T*K};
+    if (r.tagX!=null) tag(g, label, r.tagX*K, top, 7, "#f3ecdc", opts);
+    else tag(g, label, (r.x0*T+4)*K, top, 7, "#ffd166", Object.assign(opts,{left:true}));
+  }
 }
 function drawDecor(g,d){
   const X=d.x*T, Y=d.y*T, w=(d.w||1)*T, h=(d.h||1)*T;
@@ -389,7 +465,7 @@ function drawDecor(g,d){
     case "shelf": px(g,"#6b4423",X+1,Y,14,16); for(let i=0;i<3;i++){ px(g,"#4a2e17",X+1,Y+4+i*5,14,1);
         for(let j=0;j<4;j++) px(g,["#e8574d","#3d7bff","#ffd166","#22b07d"][(i+j)%4],X+2+j*3,Y+1+i*5,2,3);} break;
     case "board": px(g,"#eee",X,Y+2,w,11); px(g,"#999",X,Y+12,w,2);
-      g.strokeStyle="#e8574d"; g.lineWidth=1; g.beginPath(); g.moveTo(X+2,Y+10); g.lineTo(X+8,Y+6); g.lineTo(X+14,Y+8); g.lineTo(X+22,Y+3); g.lineTo(X+30,Y+5); g.stroke(); break;
+      g.save(); g.scale(K,K); g.strokeStyle="#e8574d"; g.lineWidth=1; g.beginPath(); g.moveTo(X+2,Y+10); g.lineTo(X+8,Y+6); g.lineTo(X+14,Y+8); g.lineTo(X+22,Y+3); g.lineTo(X+30,Y+5); g.stroke(); g.restore(); break;
     case "trophy": px(g,"#6b4423",X+1,Y+8,14,8); px(g,"#ffd166",X+5,Y+1,6,5); px(g,"#c9972b",X+7,Y+6,2,2); px(g,"#ffd166",X+5,Y+7,6,1); break;
     case "sofa": case "sofa2": px(g,"#5c3d99",X,Y+3,w,12); px(g,"#7d5bd1",X+2,Y+5,w-4,6); px(g,"#4a2f80",X,Y+3,3,12); px(g,"#4a2f80",X+w-3,Y+3,3,12); break;
     case "printer": px(g,"#cfcfcf",X+1,Y+5,14,9); px(g,"#8c8c8c",X+1,Y+5,14,2); px(g,"#fff",X+4,Y+2,8,4); px(g,"#5be08c",X+12,Y+9,2,1); break;
@@ -475,8 +551,9 @@ const fx = {
   draw(g){ for(const p of this.list){
     if(p.k==="r"){ px(g,p.c,Math.round(p.x),Math.round(p.y),2,2); }
     else if(p.k==="s"){ g.globalAlpha=Math.max(0,p.life*.6); px(g,"#9a94a8",p.x,p.y,3,3); g.globalAlpha=1; }
-    else { g.globalAlpha=Math.min(1,p.life*1.5); g.font=`5px ${FONT}`; g.textAlign="center";
-      g.fillStyle="#000"; g.fillText(p.t,p.x+.5,p.y+.5); g.fillStyle=p.c; g.fillText(p.t,p.x,p.y); g.textAlign="left"; g.globalAlpha=1; }
+    else { g.globalAlpha=Math.min(1,p.life*1.5); const u=useFont(g,6), tw=g.measureText(p.t).width;
+      const X=Math.round(p.x*K-tw/2), Y=Math.round(p.y*K);
+      g.fillStyle="#000"; g.fillText(p.t,X+u,Y+u); g.fillStyle=p.c; g.fillText(p.t,X,Y); g.globalAlpha=1; }
   }}
 };
 
@@ -716,8 +793,10 @@ function drawWindows(g, now){
   }
   // 라운지 벽시계 (진짜 시간)
   const cx=16*T, cy=8; px(g,"#f3ecdc",cx-6,cy-6,12,12); px(g,"#2a2438",cx-5,cy-5,10,10); px(g,"#f3ecdc",cx-4,cy-4,8,8);
+  g.save(); g.scale(K,K);
   g.strokeStyle="#2a2438"; g.lineWidth=.8; g.beginPath(); const mi=d.getMinutes()/60*Math.PI*2, hr=(h%12+d.getMinutes()/60)/12*Math.PI*2;
   g.moveTo(cx,cy); g.lineTo(cx+Math.sin(mi)*3.5,cy-Math.cos(mi)*3.5); g.moveTo(cx,cy); g.lineTo(cx+Math.sin(hr)*2.3,cy-Math.cos(hr)*2.3); g.stroke();
+  g.restore();
 }
 function drawMonitors(g, now){
   for (const a of [boss,...staff]){
@@ -757,20 +836,25 @@ function drawServer(g, now){
   // 복도 벽 전광판: 최근 소식이 흐른다
   const X=7*T+2, Y=7*T+5, w=7*T-4;
   px(g,"#000",X,Y,w,9);
-  g.save(); g.beginPath(); g.rect(X+1,Y,w-2,9); g.clip();
+  const bx=Math.round((X+1)*K), by=Math.round(Y*K), bw=Math.round((w-2)*K), bh=Math.round(9*K);
+  g.save(); g.beginPath(); g.rect(bx,by,bw,bh); g.clip();
   const text = ticker.length ? ticker.slice(-6).join("   |   ") : companyName+" 오늘도 출근 준비 완료";
-  g.font=`5px ${FONT}`; g.fillStyle="#ffb347"; const tw=g.measureText(text).width;
-  const off = (now/30) % (tw+w); g.fillText(text, X+w-off, Y+6.5); g.restore();
+  const u=useFont(g,6); g.fillStyle="#ffb347"; const tw=g.measureText(text).width;
+  const off = Math.round((now/30*K) % (tw+bw)); g.fillText(text, bx+bw-off, by+Math.round((bh+11*u)/2)); g.restore();
 }
 function drawSteam(g, now){
   for (let i=0;i<3;i++){ const t=((now/900)+i/3)%1; g.globalAlpha=(1-t)*.6; px(g,"#ffffff",21*T+7+Math.sin(t*6+i)*2,1*T+2-t*10,2,2); }
   g.globalAlpha=1;
 }
+// 말풍선. x 는 머리 가운데, y 는 말풍선 아래쪽(도면 좌표). 글씨는 화면 픽셀로 그린다.
 function bubble(g, x, y, text, color){
-  g.font=`5px ${FONT}`;
-  const tw=Math.min(96, g.measureText(text).width), w=tw+8, h=10, bx=Math.round(Math.max(2,Math.min(W-w-2,x-w/2))), by=Math.round(y-h);
-  px(g,"#000",bx-1,by-1,w+2,h+2); px(g,color||"#fff8e8",bx,by,w,h); px(g,"#000",x-1,by+h+1,3,1); px(g,color||"#fff8e8",x-1,by+h,3,1);
-  g.save(); g.beginPath(); g.rect(bx+3,by,tw+1,h); g.clip(); g.fillStyle="#2a2238"; g.fillText(text,bx+4,by+7.2); g.restore();
+  const u=useFont(g,6); text=fitText(g, text, 140*K);
+  const tw=Math.round(g.measureText(text).width), w=tw+8*u, h=15*u;
+  const cx=Math.round(x*K), bx=Math.round(Math.max(2*K,Math.min(cv.width-w-2*K,cx-w/2))), by=Math.round(y*K-h-2*u);
+  const fill=color||"#fff8e8";
+  dpx(g,"#000",bx-u,by-u,w+2*u,h+2*u); dpx(g,fill,bx,by,w,h);
+  dpx(g,"#000",cx-2*u,by+h,5*u,3*u); dpx(g,fill,cx-u,by+h,3*u,2*u); // 꼬리
+  g.fillStyle="#2a2238"; g.fillText(text,bx+4*u,by+13*u);
 }
 let hover=null, highlight=null, highlightUntil=0;
 function drawAgent(g, a, now){
@@ -784,10 +868,7 @@ function drawAgent(g, a, now){
   // 그림자
   px(g,"#00000055",Math.round(a.x-5),Math.round(a.y-1),10,2);
   if (highlight===a && now<highlightUntil){ px(g,"#ffd166",Math.round(a.x-8),Math.round(a.y-1),16,2); }
-  g.save();
-  if (a.dir==="left" && dir==="side"){ g.translate(X+12,Y); g.scale(-1,1); g.drawImage(spr,0,0); }
-  else g.drawImage(spr,X,Y);
-  g.restore();
+  blit(g, spr, X, Y, a.dir==="left" && dir==="side");
   if (sit){ // 의자 등받이가 몸 아래를 가린다 + 타자 치는 손
     const d=a.desk, w=(d.w||2)*T, cx=d.x*T+w/2-5, cy=(d.y+1)*T+3;
     px(g,"#1f1b2b",cx,cy+5,10,5); px(g,a.isBoss?"#7a2e1e":"#3c3456",cx+1,cy+6,8,3);
@@ -798,13 +879,23 @@ function drawAgent(g, a, now){
   if (a.state==="waiting"){ const p=Math.floor(now/300)%2; px(g,"#000",X+4,headY-12,5,11); px(g,p?"#ffd166":"#ff9f1a",X+5,headY-11,3,6); px(g,p?"#ffd166":"#ff9f1a",X+5,headY-4,3,2);
     if (sit) { px(g,a.look.skin,X+10,Y-3,2,4); } }
   if (a.state==="done" && !a.deliver){ px(g,"#000",X+9,headY-7,7,7); px(g,"#5cb8ff",X+10,headY-6,5,5); px(g,"#fff",X+11,headY-4,1,1); px(g,"#fff",X+12,headY-3,1,1); px(g,"#fff",X+13,headY-5,1,1); }
-  if (a.state==="idle" && !a.moving && !a.isBoss && Math.floor(now/2600+a.id.length)%4===0){ g.font=`5px ${FONT}`; g.fillStyle="#cfc8e6"; g.fillText("z",X+11,headY-2-(now/300%3)); }
+  if (a.state==="idle" && !a.moving && !a.isBoss && Math.floor(now/2600+a.id.length)%4===0){ useFont(g,6); g.fillStyle="#cfc8e6"; g.fillText("z",Math.round((X+11)*K),Math.round((headY-2-Math.floor(now/300%3))*K)); }
   if (a.deliver){ px(g,"#fff",X+9,Y+7,5,6); px(g,"#9b958b",X+10,Y+9,3,1); px(g,"#9b958b",X+10,Y+11,3,1); }
-  // 이름표
-  g.font=`4px ${FONT}`; g.textAlign="center";
-  const nm=a.name; const nw=g.measureText(nm).width+4;
-  px(g,"#000000aa",Math.round(a.x-nw/2),Math.round(a.y+1),nw,6);
-  g.fillStyle = a.isBoss? "#ffd166" : "#f3ecdc"; g.fillText(nm,a.x,a.y+5.4); g.textAlign="left";
+}
+// 이름표: 캐릭터를 다 그린 뒤 한꺼번에 그려서 다른 캐릭터에 가리지 않는다.
+// 라운지처럼 사람이 몰린 곳에서는 이름표끼리 겹치면 글씨가 뭉개지므로, 겹치는 이름표는 건너뛴다.
+// (마우스를 올린 사람, 일하는 사람, 팀장이 먼저 자리를 잡는다. 건너뛴 이름은 옆 명단과 마우스 올리기로 볼 수 있다.)
+function drawNames(g, now){
+  const rank = a => (a===hover || (highlight===a && now<highlightUntil)) ? 0 : a.state!=="idle" ? 1 : a.isBoss ? 2 : 3;
+  const list = [boss,...staff].sort((p,q)=>rank(p)-rank(q) || p.y-q.y);
+  const placed = [];
+  for (const a of list){
+    const u = useFont(g,6), name = fitText(g, a.name, 44*K);
+    const w = g.measureText(name).width+4*u, h = 14*u, x = a.x*K-w/2, y = Math.round((a.y+1)*K);
+    if (placed.some(r => x < r.x+r.w+u && r.x < x+w+u && y < r.y+r.h && r.y < y+h)) continue;
+    placed.push({x,y,w,h});
+    tag(g, name, a.x*K, y, 6, a.isBoss? "#ffd166" : "#f3ecdc", {bg:"#000000b3"});
+  }
 }
 function drawBubbles(g, now){
   for (const a of [...staff,boss]){
@@ -823,11 +914,12 @@ function frame(t){
   const now=t;
   for (const a of [boss,...staff]) a.update(dt, now);
   fx.update(dt);
-  ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(bg,0,0);
-  ctx.setTransform(S,0,0,S,0,0); ctx.imageSmoothingEnabled=false;
+  ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(bg,0,0);
   drawWindows(ctx, now); drawMonitors(ctx, now); drawServer(ctx, now); drawSteam(ctx, now);
   const all=[boss,...staff].sort((p,q)=>p.y-q.y);
   for (const a of all) drawAgent(ctx,a,now);
+  drawNames(ctx, now);
   fx.draw(ctx);
   drawBubbles(ctx, now);
   requestAnimationFrame(frame);
@@ -872,7 +964,7 @@ function applyCompany(c, opts){
   deptOrder = deptOrder.filter(n=>names.includes(n)).concat(names.filter(n=>!before.has(n)));
   const newDepts = opts.celebrate ? names.filter(n=>!before.has(n)) : [];
   layout(deptOrder.map(n=>({name:n, ids:list.filter(x=>x.dept===n).map(x=>x.id)})));
-  cv.height = H*S; bg.height = H*S;
+  fitCanvas(true);
   const old = byId, next = {}, hires = [];
   boss = old.main || new Agent(BOSS,true); boss.desk = DESKS.main; next.main = boss;
   staff = list.map(x=>{
@@ -946,6 +1038,10 @@ if (location.hash.includes("bare")) document.body.classList.add("bare");
 // 시작: 명부를 받기 전에는 팀장 혼자 있는 빈 회사로 시작한다
 applyCompany({name:"나만의 AI 오피스", staff:[]});
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ drawBackground(); });
+// 창 크기, 화면 배율(다른 모니터로 옮김, 확대/축소), "화면만 크게"가 바뀌면 캔버스를 다시 맞춘다.
+function refit(){ if (fitCanvas(false)) drawBackground(); }
+window.addEventListener("resize", refit);
+if (window.ResizeObserver) new ResizeObserver(refit).observe(document.querySelector("main"));
 requestAnimationFrame(frame);
 setInterval(refreshPanel, 250);
 setInterval(poll, 1000); poll();
