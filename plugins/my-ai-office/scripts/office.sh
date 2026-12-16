@@ -9,7 +9,7 @@
 j=$(cat)
 root="${CLAUDE_PROJECT_DIR:-.}"
 dir="$root/office/state"
-# 오피스를 연 폴더에서만 움직인다. (/my-ai-office:start 가 office/state 를 만든다)
+# 오피스를 연 폴더에서만 움직인다. (/my-ai-office:setup-company 가 office/state 를 만든다)
 [ -d "$dir" ] || exit 0
 
 field(){ printf '%s' "$j" | grep -o "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/'; }

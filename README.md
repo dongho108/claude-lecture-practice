@@ -47,6 +47,6 @@ github.com/dongho108/claude-lecture-practice 저장소의 shop/완성본-디자�
 /plugin install my-ai-office@claude-lecture-practice
 ```
 
-설치 뒤 클로드 코드를 껐다 켜고, 회사로 쓸 폴더에서 `/my-ai-office:start` 를 입력합니다. 자세한 사용법은 `plugins/my-ai-office/README.md` 에 있습니다.
+설치 뒤 클로드 코드를 껐다 켜고, 회사로 쓸 폴더에서 `/my-ai-office:setup-company` 를 입력합니다. 자세한 사용법은 `plugins/my-ai-office/README.md` 에 있습니다.
 
 받기가 안 되면 이 페이지 위쪽 **Code** 버튼 → **Download ZIP**으로 통째로 받아 풀어도 됩니다.

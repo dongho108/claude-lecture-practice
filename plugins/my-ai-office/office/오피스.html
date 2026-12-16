@@ -625,7 +625,7 @@ async function demoWorker(id, desc, steps){
 async function runDemo(){
   const my = ++demoRun;
   const today = new Date().toISOString().slice(0,10);
-  const day = "부서/재테크부/결과물/"+today+"/";
+  const day = "projects/재테크부/outputs/"+today+"/";
   while (demo && my===demoRun){
     applyCompany({name:"나만의 AI 오피스 (데모)", staff:SAMPLE});
     fire("main",{hook_event_name:"SessionStart"}); await sleep(1800);
@@ -655,12 +655,12 @@ async function runDemo(){
     fire("main",{hook_event_name:"Stop"});
     await sleep(5000); if(!demo||my!==demoRun) break;
     // 2막: 말로 새 부서 만들기
-    const B = "부서/블로그부/", BD = B+"결과물/"+today+"-첫글/";
+    const B = "projects/블로그부/", BD = B+"outputs/"+today+"-첫글/";
     fire("main",{hook_event_name:"UserPromptSubmit",prompt:"블로그 만드는 프로젝트 시작할래"}); await sleep(1600);
     const bossStep = async (name,input,ms)=>{ fire("main",{hook_event_name:"PreToolUse",tool_name:name,tool_input:input,tool_use_id:"d"+(tid++)}); await sleep(ms||1500); };
     await bossStep("Skill",{skill:"new-department"});
     await bossStep("Read",{file_path:"office/회사규칙.md"});
-    await bossStep("Write",{file_path:B+"README.md"});
+    await bossStep("Write",{file_path:B+"agents.md"});
     fire("main",{hook_event_name:"PermissionRequest",tool_name:"Write",tool_input:{file_path:".claude/agents/blog-planner.md"}}); await sleep(3200);
     if(!demo||my!==demoRun) break;
     for (const x of BLOG) await bossStep("Write",{file_path:".claude/agents/"+x.id+".md"},700);
@@ -669,7 +669,7 @@ async function runDemo(){
     await bossStep("Edit",{file_path:"office/회사규칙.md"},1800);
     fire("main",{hook_event_name:"Stop"}); await sleep(3500); if(!demo||my!==demoRun) break;
     fire("main",{hook_event_name:"UserPromptSubmit",prompt:"블로그부, 첫 글 주제 세 개 뽑고 초안 하나 써줘"}); await sleep(1500);
-    await bossStep("Read",{file_path:B+"README.md"});
+    await bossStep("Read",{file_path:B+"agents.md"});
     await demoWorker("blog-planner","첫 글 주제 세 개 뽑기",Object.assign([{tool_name:"WebSearch",tool_input:{query:"요즘 많이 찾는 생활 정보 주제"}},{tool_name:"WebSearch",tool_input:{query:"초보 블로그 첫 글 추천 주제"}},{tool_name:"Write",tool_input:{file_path:BD+"기획.md"}}],{msg:"(데모) 기획.md 에 주제 세 개를 저장했습니다"}));
     if(!demo) break;
     await demoWorker("blog-writer","첫 글 초안 쓰기",Object.assign([{tool_name:"Read",tool_input:{file_path:BD+"기획.md"}},{tool_name:"Write",tool_input:{file_path:BD+"초안.md"}}],{msg:"(데모) 초안.md 에 저장했습니다"}));
