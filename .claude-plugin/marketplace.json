@@ -1,0 +1,12 @@
+{
+  "name": "claude-lecture-practice",
+  "owner": { "name": "Dongho" },
+  "metadata": { "description": "클로드 활용 강의 실습용 플러그인 모음" },
+  "plugins": [
+    {
+      "name": "my-ai-office",
+      "source": "./plugins/my-ai-office",
+      "description": "나만의 AI 오피스: 새 주제를 시키면 부서가 생기고, 직원(서브에이전트)이 도트 그래픽 현황판에서 일한다"
+    }
+  ]
+}

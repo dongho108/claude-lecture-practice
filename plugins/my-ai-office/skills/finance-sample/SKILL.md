@@ -1,0 +1,22 @@
+---
+name: finance-sample
+description: 샘플 부서인 재테크부(직원 13명)를 오피스에 들인다. "재테크부 샘플 넣어줘", "샘플 부서 보여줘"처럼 사용자가 샘플을 원할 때만 쓴다.
+---
+
+# 재테크부 샘플 들이기
+
+매일 아침 재테크 브리핑을 만드는 직원 13명짜리 부서다. 현황판이 북적이는 모습을 보여 주는 시연용이다.
+
+## 순서
+1. office/회사규칙.md 가 없으면 먼저 start 스킬을 하라고 안내하고 멈춘다.
+2. office/회사규칙.md 에서 부서 폴더, 부서 안내서 파일, 결과물 폴더를 읽는다.
+3. .claude/agents/ 에 news, kospi, usstock, rates, fx, realestate, commodity, crypto, analyst, checker, writer, designer, secretary 중 같은 이름의 파일이 이미 있는지 본다. 있으면 덮어쓰지 말고 어떤 파일이 겹치는지 알려 주고 멈춘다.
+4. 아래처럼 한 번에 복사한다. <부서폴더>, <안내서>, <결과물> 은 2번에서 읽은 값이다. (기본형이면 부서/재테크부/README.md 와 부서/재테크부/결과물/)
+
+```
+mkdir -p .claude/agents "<부서폴더>재테크부/<결과물>" && cp "${CLAUDE_PLUGIN_ROOT}"/templates/재테크부/agents/*.md .claude/agents/ && cp "${CLAUDE_PLUGIN_ROOT}/templates/재테크부/README.md" "<부서폴더>재테크부/<안내서>"
+```
+
+5. office/회사규칙.md 의 부서 목록 표에 한 줄을 더한다: | 재테크부 | <부서폴더>재테크부/ | 매일 아침 재테크 브리핑과 재테크 정보 정리 | 13명 |
+6. 저장소에 목차나 로그를 고치는 규칙이 있으면 그 규칙대로 고친다.
+7. 사용자에게 알려준다: 재테크부 13명이 들어왔고, "아침 브리핑 해줘" 라고 하면 13명이 차례로 일한다. 현황판에 새 방이 생긴다.

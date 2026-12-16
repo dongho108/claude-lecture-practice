@@ -7,6 +7,7 @@
 | `expense/` | 기본편 준비에서 받는 (주)온결리빙 재무 공유폴더 (2026년 1월부터 9월까지, 7개 팀 팀원별 경비 포함). 폴더 규칙 파일 `CLAUDE.md` 포함 |
 | `10월-드라이브/` | 기본편 실습 5. 바탕화면에 받아 각자 구글 드라이브에 올리는 10월 자료 |
 | `report-deck/` | 남이 만든 스킬 받아 쓰기 예시 |
+| `plugins/` | 클로드 코드 플러그인 모음. 지금은 `my-ai-office` (나만의 AI 오피스: 말로 부서와 직원을 만들고 도트 현황판으로 보는 실습) |
 | `shop/` | 실전편(내 쇼핑몰 만들기). `기획서-예시.md` 는 기획이 막힐 때 받는 샘플 기획서, `완성본-디자인/` 은 디자인까지 끝난 예시 가게(작은 키링 가게)라 뒤처졌을 때 받아서 배포부터 이어간다 |
 
 모든 회사, 사람, 숫자는 실습용으로 만든 가상 자료입니다. `shop/` 의 상품 사진은 Unsplash 무료 사진이고 출처는 `shop/완성본-디자인/data/image-sources.md` 에 있습니다.
@@ -36,5 +37,16 @@ github.com/dongho108/claude-lecture-practice 저장소의 shop/기획서-예시.
 ```
 github.com/dongho108/claude-lecture-practice 저장소의 shop/완성본-디자인 폴더 안 파일을 이 폴더에 받고, 필요한 것도 설치한 다음 이어서 해줘
 ```
+
+## 플러그인 설치
+
+클로드 코드에서 이 두 줄을 입력합니다. 이 저장소가 플러그인 마켓플레이스 역할을 해서, 실습 플러그인이 늘어나도 같은 주소로 받습니다.
+
+```
+/plugin marketplace add dongho108/claude-lecture-practice
+/plugin install my-ai-office@claude-lecture-practice
+```
+
+설치 뒤 클로드 코드를 껐다 켜고, 회사로 쓸 폴더에서 `/my-ai-office:start` 를 입력합니다. 자세한 사용법은 `plugins/my-ai-office/README.md` 에 있습니다.
 
 받기가 안 되면 이 페이지 위쪽 **Code** 버튼 → **Download ZIP**으로 통째로 받아 풀어도 됩니다.

@@ -1,0 +1,8 @@
+{
+  "name": "my-ai-office",
+  "version": "0.1.0",
+  "description": "새 주제를 시키면 새 부서가 생기고, AI 직원들이 일하는 모습이 도트 현황판에 보이는 나만의 AI 오피스",
+  "author": { "name": "Dongho" },
+  "license": "MIT",
+  "keywords": ["agents", "office", "dashboard", "korean"]
+}

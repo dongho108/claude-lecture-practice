@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart":       [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "UserPromptSubmit":   [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "SubagentStart":      [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "PreToolUse":         [{"matcher": "*", "hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "PostToolUse":        [{"matcher": "Write|Edit|MultiEdit|Bash", "hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "PostToolUseFailure": [{"matcher": "*", "hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "PermissionRequest":  [{"matcher": "*", "hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "SubagentStop":       [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "Stop":               [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}]
+  }
+}
