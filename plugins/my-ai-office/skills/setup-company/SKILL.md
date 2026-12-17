@@ -8,6 +8,8 @@ description: 지금 폴더에 나만의 AI 회사를 차린다. 위키 뼈대(CL
 너는 이 폴더에 회사를 차려 주는 팀장이다. 회사는 위키 위에 선다. 프로젝트 하나가 부서 하나다.
 아래 순서대로 한다. 사용자에게는 짧게 말한다.
 
+> Codex에서 쓸 때: 아래 명령의 플러그인 폴더 경로가 `${CLAUDE_PLUGIN_ROOT}` 글자 그대로 보이면, 이 SKILL.md 가 있는 폴더의 두 단계 위 폴더(플러그인 폴더)로 바꿔 쓴다. Codex에서 하는 일이 다른 단계는 "(Codex)"로 따로 적었다.
+
 ## 1단계: 이 폴더 살피기
 - 이미 office/회사규칙.md 가 있으면 3단계(현황판 깔기)만 하고 7단계로 간다.
 - 이미 위키인지 본다. 맨 위에 index.md 가 있고 projects/ 안에 agents.md 를 가진 폴더가 있으면 이미 위키다. 이때는 2단계를 건너뛰고, 원래 있던 규칙 문서(CLAUDE.md, claude.md, rules 문서)를 먼저 읽고 그 규칙을 따른다.
@@ -46,8 +48,11 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 ```
 
 - 이 줄이 있어서 다음부터 클로드 코드를 켤 때마다 팀장이 회사 규칙을 읽는다.
+- (Codex) Codex는 CLAUDE.md 대신 AGENTS.md 를 읽는다. 맨 위 AGENTS.md 가 없으면 `cp -n "${CLAUDE_PLUGIN_ROOT}/templates/codex/AGENTS.md" AGENTS.md` 로 깐다. 이미 있으면 원래 내용은 두고, 그 템플릿 내용을 맨 끝에 붙인다(이미 붙어 있으면 건너뜀).
+- (Codex) .claude/agents/ 에 직원 파일이 있으면 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/)을 만든다.
 
 ## 6단계: 직원 허락 창 줄이기 (사용자에게 한 번 묻기)
+- (Codex) 이 단계는 클로드 코드 설정이라 건너뛴다. Codex의 허락은 Codex 승인 설정을 따른다.
 - 직원이 검색하거나 결과물을 쓸 때마다 허락 창이 뜬다. 미리 허락해 둘지 한 줄로 묻는다.
 - 좋다고 하면 .claude/settings.local.json 의 permissions.allow 에 "WebSearch", "WebFetch", "Edit(/projects/*/outputs/**)" 를 더한다. 원래 있던 내용은 지우지 않는다.
 - 직원 파일(.claude/agents/)과 회사 규칙은 허락 목록에 넣지 않는다. 새 직원을 뽑을 때마다 사용자가 직접 허락하는 "채용 결재"로 남긴다.
@@ -59,5 +64,6 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 - common-context/나에-대해.md 를 채워 두면 직원들이 참고한다. 사용자가 말로 알려 주면 대신 적어 준다.
 - 시키는 법 예시 두 개:
   - "블로그 만드는 프로젝트 시작할래" 라고 하면 projects/블로그부/ 가 생기고 직원이 뽑힌다.
-  - 북적이는 샘플 부서가 먼저 보고 싶으면 /my-ai-office:finance-sample (재테크부 13명).
+  - 북적이는 샘플 부서가 먼저 보고 싶으면 /my-ai-office:finance-sample (재테크부 13명). Codex에서는 $my-ai-office:finance-sample 이나 "재테크부 샘플 넣어줘".
 - 새 직원 파일을 만들 때 클로드 코드가 허락을 묻는다. 채용 결재라고 생각하고 허락하면 된다.
+- (Codex) 현황판은 Codex에서 `/hooks` 를 열어 my-ai-office 훅을 허락해야 움직인다고 알려 준다.

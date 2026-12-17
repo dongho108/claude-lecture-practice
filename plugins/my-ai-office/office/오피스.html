@@ -638,6 +638,7 @@ function toolLabel(name, inp){
     case "Skill": return "스킬 사용: "+(inp.skill||inp.name||"");
     case "TodoWrite": case "TaskCreate": case "TaskUpdate": return "할 일 정리";
     case "Agent": case "Task": return "지시: "+(byId[inp.subagent_type]?.name||inp.subagent_type||"직원");
+    case "spawn_agent": { const k=inp.agent_type||inp.subagent_type; return "지시: "+(byId[k]?.name||k||"직원"); } // Codex
   }
   if (String(name).startsWith("mcp__")) return "커넥터: "+String(name).split("__")[1];
   return "도구: "+name;
@@ -663,8 +664,10 @@ function handle(id, e, t){
       a.state="working"; a.say("지시 받음: "+cut(e.prompt,30)); log(a,"새 지시를 받았어요: "+cut(e.prompt,60),"#ffd166"); return; }
     if (ev==="PreToolUse"){
       a.state="working"; a.tools++; bumpTool(a);
-      const inp=e.tool_input||{};
-      if ((e.tool_name==="Agent"||e.tool_name==="Task") && byId[inp.subagent_type]){
+      let inp=e.tool_input||{};
+      // Codex는 직원을 spawn_agent 로 부른다. 클로드 코드의 Agent 와 같은 모양으로 맞춘다.
+      if (e.tool_name==="spawn_agent") inp={subagent_type:inp.agent_type, description:cut(inp.message||"",60)};
+      if ((e.tool_name==="Agent"||e.tool_name==="Task"||e.tool_name==="spawn_agent") && byId[inp.subagent_type]){
         const s=byId[inp.subagent_type]; s.state="called"; s.lastEventAt=Date.now(); s.pending=inp.description||""; s.say("출근 중: "+cut(inp.description||"새 업무",24));
         a.say("지시: "+s.name+"에게 "+cut(inp.description,20)); log(a, s.name+"에게 일을 맡겼어요: "+cut(inp.description,50));
       } else { a.say(toolLabel(e.tool_name,inp)); log(a,toolLabel(e.tool_name,inp)); }
