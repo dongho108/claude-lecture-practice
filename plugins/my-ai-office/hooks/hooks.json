@@ -8,6 +8,7 @@
     "PostToolUseFailure": [{"matcher": "*", "hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
     "PermissionRequest":  [{"matcher": "*", "hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
     "SubagentStop":       [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
-    "Stop":               [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}]
+    "Stop":               [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}],
+    "SessionEnd":         [{"hooks": [{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/scripts/office.sh\"","async":true}]}]
   }
 }

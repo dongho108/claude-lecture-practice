@@ -76,10 +76,13 @@ act(){
     END {
       ev = get("hook_event_name", 40)
       printf "__act({\"t\":%s,\"n\":\"%s\",\"ev\":\"%s\"", t, n, ev
+      put("i", get("session_id", 64)) # 어느 대화의 일인지
       put("w", get("agent_type", 80)); put("a", get("agent_id", 60)); put("cwd", get("cwd", 400))
       if (ev == "UserPromptSubmit") put("q", get("prompt", 160))
-      if (ev == "Stop" && s ~ /"background_tasks"[ \t]*:[ \t]*\[[ \t]*[{]/) put("bg", "1") # 팀장은 쉬지만 직원은 아직 일한다
-      if (ev ~ /Tool|Permission/) {
+      # 대화는 쉬지만 뒤에서 도는 것이 있다. 1: 서브에이전트, 2: 명령
+      if (ev == "Stop" && s ~ /"background_tasks"[ \t]*:[ \t]*\[[ \t]*[{]/) put("bg", (s ~ /"type"[ \t]*:[ \t]*"subagent"/ ? "1" : "2"))
+      if (ev ~ /^PostToolUse/) put("tool", get("tool_name", 80))
+      else if (ev ~ /Tool|Permission/) {
         put("tool", get("tool_name", 80)); put("skill", get("skill", 120)); put("sub", get("subagent_type", 80))
         put("f", get("file_path", 500)); put("p", get("path", 500)); put("cmd", get("command", 600)); put("d", get("description", 80))
         put("s", get("query", 100)); put("u", get("url", 200))
@@ -93,7 +96,7 @@ act(){
   fi
   printf '%s\n' "$line" >> "$f"
   # 너무 길어지면 뒤쪽만 남긴다.
-  if [ "$(wc -l < "$f")" -gt 300 ]; then tail -n 150 "$f" > "$dir/.act.$$.tmp" && mv -f "$dir/.act.$$.tmp" "$f"; fi
+  if [ "$(wc -l < "$f")" -gt 500 ]; then tail -n 250 "$f" > "$dir/.act.$$.tmp" && mv -f "$dir/.act.$$.tmp" "$f"; fi
 }
 
 # 켜져 있는 플러그인의 "이름<탭>폴더" 목록
@@ -204,7 +207,8 @@ notes(){
   | awk 'NR==FNR { old[$0]=1; next } /["\\]/ { next } { printf "%s[\"%s\",%d]", sep, substr($0,3), !($0 in old); sep="," }' "$bs" -
 }
 
-[ "$ev" = "PostToolUse" ] || act
+act
+[ "$ev" = "SessionEnd" ] && exit 0
 case "$ev" in SessionStart|UserPromptSubmit|SubagentStart|Stop|PostToolUse) company ;; esac
 [ -f "$dir/_company.js" ] || company
 # 파일 쓰기가 끝난 사건은 명부만 고치고 끝낸다.

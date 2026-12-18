@@ -108,6 +108,7 @@
   <div id="lecBadge" class="mode lec" style="display:none">강의용 보기</div>
   <div class="stats">
     <div class="stat staffOnly"><b id="stStaff">0</b><span>직원</span></div>
+    <div class="stat brainOnly"><b id="stPeople">0</b><span>클로드 직원</span></div>
     <div class="stat brainOnly"><b id="stSkill">0</b><span>스킬 직원</span></div>
     <div class="stat work"><b id="stWork">0</b><span>일하는 중</span></div>
     <div class="stat done staffOnly"><b id="stDone">0</b><span>완료</span></div>
@@ -330,6 +331,7 @@ function layout(depts, C){
   }
 
   BAND = null;
+  if (BV) ROOMS.V.name="작업실"; // 프로젝트를 알 수 없는 일을 하는 공용 자리
   if (plan.bh){
     const y0 = GRID_Y0, y1 = GRID_Y0+plan.bh-1, x1 = COLS-2;
     ROOMS.K = {x0:GRID_X0,y0,x1:BAND_X-2,y1,name:"책장",floor:["#5e4632","#57402d"]};
@@ -365,7 +367,9 @@ function roomSpots(key){
   for (let y=r.y1;y>=r.y0;y--) for (let x=r.x0;x<=r.x1;x++)
     if (!blocked[y][x] && !Object.values(DESKS).some(d=>d.y+1===y && x>=d.x && x<d.x+(d.w||2))) out.push([x,y]);
   // 이름표가 겹치지 않게 한 칸씩 띄운 자리부터 쓴다.
-  return SPOTS[key] = out.filter((p,i)=>(p[0]-r.x0)%3===1).concat(out.filter(p=>(p[0]-r.x0)%3!==1));
+  // 아랫줄이 차면 윗줄에는 앞사람 사이사이에 선다.
+  const rank=p=>{ const m=(p[0]-r.x0)%3, low=r.y1-p[1]; return low===0&&m===1?0 : low===1&&m===2?1 : low===2&&m===1?2 : 3+low; };
+  return SPOTS[key] = out.map((p,i)=>[rank(p),i,p]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
 }
 /* 책장: 지침과 노트. 파일이 수백 개라 직원으로 만들지 않고, 클로드가 펼쳐 볼 때 책장에 불이 켜진다. */
 const SHELVES = [{id:"rule",name:"규칙",until:0},{id:"guide",name:"안내서",until:0},{id:"note",name:"노트",until:0}];
@@ -729,27 +733,45 @@ function base(p){ if(!p) return ""; const s=String(p).split(/[\\/]/); return s[s
 function host(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return "웹페이지"; } }
 function cut(s,n){ s=String(s||"").replace(/\s+/g," ").trim(); return s.length>n ? s.slice(0,n-1)+"…" : s; }
 const isSpawn = name => /spawn_agent$/.test(String(name||""));
+// 셸 명령이 무슨 일인지 명령 이름만 보고 쉬운 말로 바꾼다. 명령 글 자체는 화면에 내지 않는다.
+function bashWord(cmd){
+  let c=String(cmd||"").replace(/\\n/g,"\n").replace(/\\"/g,'"').trim();
+  for (let i=0;i<6;i++) c=c.replace(/^(?:cd\s[^;&\n]*|[A-Za-z_]\w*=(?:\$\([^)]*\)|[^;&\n\s]*))\s*(?:;|&&|\n|\s)\s*/,"");
+  if (/^(cat|echo|printf|tee)\b[^|]*(>|<<)/.test(c) || /^tee\b/.test(c)) return "파일 쓰는 중";
+  if (/^(ls|cat|head|tail|grep|rg|find|wc|stat|file|tree|diff|jq|awk|sort|echo|printf|test|pwd|which|du|sed\s+-n)\b/.test(c)) return "파일 살펴보는 중";
+  if (/^(mkdir|cp|mv|rm|touch|ln|chmod|unzip|zip|tar|sed)\b/.test(c)) return "파일 정리하는 중";
+  if (/^(python3?|node|deno|bun|ruby|perl|php|sh|bash|zsh)\b/.test(c)) return "코드 돌리는 중";
+  if (/^(git|gh)\b/.test(c)) return "변경 기록 다루는 중";
+  if (/^(curl|wget)\b/.test(c)) return "인터넷에서 받는 중";
+  if (/^(npm|npx|pnpm|yarn|pip3?|uv|brew)\b/.test(c)) return "도구 준비하는 중";
+  if (/^ffmpeg\b/.test(c)) return "영상 다듬는 중";
+  return "명령 돌리는 중";
+}
+// 지금 하는 일을 쉬운 말로. 강의용 보기에서는 보여도 되는 파일 이름만 붙이고 나머지는 뺀다.
 function toolLabel(name, inp){
-  inp = inp||{};
-  if (LEC) return safeLabel(name, inp);
+  inp = inp||{}; name=String(name||"");
+  const f=inp.file_path, rel=LEC&&f?relPath(f):null, file=f&&(!LEC||(rel!=null&&pathVisible(rel)))?": "+base(f):"", more=(x,n)=>LEC||!x?"":": "+cut(x,n);
   switch(name){
-    case "WebSearch": return "검색: "+cut(inp.query,40);
-    case "WebFetch": return "읽는 중: "+host(inp.url);
-    case "Read": return "파일 읽기: "+base(inp.file_path);
-    case "Write": return "작성: "+base(inp.file_path);
-    case "Edit": case "MultiEdit": return "수정: "+base(inp.file_path);
-    case "Bash": return "명령 실행: "+cut(inp.description||inp.command,34);
+    case "WebSearch": return "인터넷 찾는 중"+more(inp.query,40);
+    case "WebFetch": return "웹페이지 읽는 중"+more(inp.url&&host(inp.url),40);
+    case "Read": return "파일 읽는 중"+file;
+    case "Write": return "파일 쓰는 중"+file;
+    case "Edit": case "MultiEdit": case "NotebookEdit": return "파일 고치는 중"+file;
+    case "Bash": return bashWord(inp.command)+more(inp.description,34);
     case "Glob": case "Grep": return "파일 찾는 중";
-    case "Skill": return "스킬 사용: "+(inp.skill||inp.name||"");
-    case "TodoWrite": case "TaskCreate": case "TaskUpdate": return "할 일 정리";
-    case "Agent": case "Task": return "지시: "+(byId[inp.subagent_type]?.name||inp.subagent_type||"직원");
+    case "Skill": { const k=findSkill(inp.skill||inp.name||""), n=k?k.name:LEC?"":inp.skill||inp.name||""; return "스킬 부르는 중"+(n?": "+n:""); }
+    case "TodoWrite": case "TaskCreate": case "TaskUpdate": case "TaskList": return "할 일 정리하는 중";
+    case "ToolSearch": return "도구 챙기는 중";
+    case "AskUserQuestion": return "물어볼 것이 있어요";
+    case "Agent": case "Task": return (byId[inp.subagent_type]?byId[inp.subagent_type].name+" 부르는 중":"동료 부르는 중")+more(inp.description,24);
   }
   // Codex 도구. 앞에 collaboration 같은 묶음 이름이 붙어 온다.
-  if (isSpawn(name)){ const k=inp.agent_type||inp.subagent_type; return "지시: "+(byId[k]?.name||k||"직원"); }
-  if (/wait_agent$/.test(name)) return "직원을 기다리는 중";
-  if (name==="apply_patch"){ const m=/\*\*\* (Add|Update|Delete) File: (.+)/.exec(inp.command||""); return m ? (m[1]==="Add"?"작성: ":"수정: ")+base(m[2].trim()) : "파일 수정"; }
-  if (String(name).startsWith("mcp__")) return "커넥터: "+String(name).split("__")[1];
-  return "도구: "+name;
+  if (isSpawn(name)){ const k=inp.agent_type||inp.subagent_type; return byId[k]?byId[k].name+" 부르는 중":"동료 부르는 중"; }
+  if (/wait_agent$/.test(name)) return "동료를 기다리는 중";
+  if (name==="apply_patch"){ const m=/\*\*\* (Add|Update|Delete) File: ([^\n\\]+)/.exec(inp.command||""); return m&&!LEC ? (m[1]==="Add"?"파일 쓰는 중: ":"파일 고치는 중: ")+base(m[2].trim()) : "파일 고치는 중"; }
+  if (/browser|playwright|chrome|aside|puppeteer/i.test(name)) return "브라우저로 일하는 중";
+  if (name.startsWith("mcp__")) return /search/i.test(name) ? "인터넷 찾는 중" : "연결된 앱 쓰는 중"+more(name.split("__")[1],20);
+  return "도구 쓰는 중"+more(name,20);
 }
 function log(a, text, color){
   const d=new Date(), tm=d.toTimeString().slice(0,8);
@@ -766,6 +788,7 @@ function handle(id, e, t){
   const ev = e.hook_event_name;
   a.lastEventAt = Date.now();
   if (id==="main"){
+    if (BV){ if (ev==="UserPromptSubmit") staff.forEach(s=>{ if(s.state==="done"){s.state="idle";s.say("커피 마시는 중");} }); return; } // 일은 사람 직원이 한다(7-1)
     if (ev==="SubagentStart"||ev==="SubagentStop") return; // 클로드 내부 도우미: 무시
     if (ev==="SessionStart"){ sessionStart=t; staff.forEach(s=>{s.state="idle";s.tools=0;s.say("커피 마시는 중");}); a.state="idle"; a.say("출근 완료"); log(a,"출근 완료. 오늘도 잘 부탁해요"); return; }
     if (ev==="UserPromptSubmit" && /^\s*<task-notification>/.test(e.prompt||"")){ a.state="working"; a.say("직원 보고를 받는 중"); log(a,"직원 보고를 받았어요","#ffd166"); return; } // 사람이 친 말이 아니다
@@ -799,13 +822,13 @@ function handle(id, e, t){
     if ((a.id==="secretary" || /브리핑/.test(a.role||"")) && msg) showBriefing(msg, a.name);
     return; }
 }
-function bumpTool(a){ toolTotal++; recentTools.push(performance.now()); fx.text(a.x+(Math.random()*8-4),a.y-22,"+1","#ff9fb0"); }
+function bumpTool(a){ if (BV && a!==boss && !a.kind) return; toolTotal++; recentTools.push(performance.now()); fx.text(a.x+(Math.random()*8-4),a.y-22,"+1","#ff9fb0"); }
 
 /* 1초마다 state/<이름>.js 를 다시 읽는다. (이 파일은 office 폴더 안에 있다)
    file:// 로 열어도 되도록 fetch 대신 script 태그를 쓴다. */
 const seen = {};
 function ingest(id, rec){
-  if (!rec || !rec.e || !lecReady) return;
+  if (!rec || !rec.e || !lecReady || (!brain && pollN<4)) return; // 목록을 받을 때까지 잠깐 기다린다
   const e=rec.e, sig=[rec.t,e.hook_event_name,e.tool_use_id||"",e.agent_id||"",(e.prompt||"").length].join("|");
   if (seen[id]===sig) return; const first = !(id in seen); seen[id]=sig;
   const nowS = Date.now()/1000;
@@ -863,11 +886,11 @@ function poll(){
    누가 무엇을 하는지는 사건 줄(state/_act.js)에서 안다.
    ===================================================================== */
 let brain=null, BV=null;              // 마지막으로 읽은 목록, 화면에 보일 것만 추린 목록
-let skillMap={}, skills=[], guests=[]; // 스킬 직원, 잠깐 온 서브에이전트
-const owner={};                        // 누가(main 또는 agent_id) 지금 어떤 스킬을 쓰는지
+let skillMap={}, skills=[];             // 스킬 직원
+const owner={};                        // 누가(대화 번호 또는 agent_id) 지금 어떤 스킬을 쓰는지
 const lastRoom={};                     // 누가 이번 일에서 마지막으로 들른 프로젝트. 스킬을 부르면 그 방으로 바로 간다
 const usedToday=new Map();             // 오늘 쓴 스킬 id -> 횟수
-let actBuf=[], actSeen=new Set(), actFirst=true, lastMainTool="";
+let actBuf=[], actSeen=new Set(), actFirst=true;
 window.__act = x => actBuf.push(x);
 const SILHOUETTE = {hair:"#4a5560",skin:"#5a6570",shirt:"#46515c",pants:"#3a444e",style:"short",flat:true};
 
@@ -883,12 +906,56 @@ class Skill extends Agent {
   seated(){ return false; }
   update(dt,now){ super.update(dt*(this.state==="idle"||this.state==="done"?4:2.1),now); if (!this.moving) this.dir="down"; }
 }
-class Guest extends Skill { // 부를 때만 나오는 서브에이전트
-  constructor(id,name){ super({id,name,role:"도우미"}); this.kind="guest"; this.x=2*T+8; this.y=9*T+14; this.state="working"; this.leaving=false; }
-  goal(now){ if (this.leaving) return {tile:[1,9],px:null,key:"bye"}; return this.spot ? {tile:this.spot,px:null,key:"job"} : {tile:[12,4],px:null,key:"lounge"}; }
+/* 사람 직원. 대화 하나(클로드 하나)와 서브에이전트 하나가 각각 한 명이다.
+   이름과 생김새는 대화 번호에서 저절로 정해진다. 어디에도 적어 두지 않으며 클로드는 이 이름을 모른다. */
+const SURNAMES="김이박최정강조윤장임한오서신권황안송류홍".split(""), NICKS="콩이 보리 두부 호두 감자 단추 모카 구름 별이 하루 미소 봄이 솔이 달이 토리 뭉치 누리 마루 다온 도담 새벽 참깨 라떼 우주 초코 바다 여름 가을 겨울 은하 이슬 노을 바람 하늘 샛별 자두 살구 앵두 머루 다래 쑥떡 인절미 꿀떡 찹쌀 만두 호빵 식혜 수박".split(" ");
+let people=[]; const personOf={};      // 화면에 있는 사람들, 번호(대화 번호나 agent_id) -> 사람
+// 한 번 정한 이름은 브라우저에 적어 두어, 화면을 새로 고쳐도 같은 이름이 나온다. 같이 있는 사람과는 별명도 겹치지 않게 고른다.
+const nameBook=(()=>{ try{ return JSON.parse(localStorage.getItem("office-names")||"{}"); }catch(e){ return {}; } })();
+function pickName(id){
+  if (nameBook[id]) return nameBook[id];
+  const h=hashStr("이름"+id), n=SURNAMES.length, m=NICKS.length, used=new Set(people.map(p=>p.name.slice(1))), taken=new Set(staff.map(s=>s.name)); let nm="";
+  for (let i=0;i<m;i++){ const nick=NICKS[((h>>>8)+i)%m]; nm=SURNAMES[h%n]+nick; if (!used.has(nick)&&!taken.has(nm)) break; }
+  nameBook[id]=nm; const ks=Object.keys(nameBook); for (const k of ks.slice(0,Math.max(0,ks.length-300))) delete nameBook[k];
+  try{ localStorage.setItem("office-names",JSON.stringify(nameBook)); }catch(e){}
+  return nm; }
+class Person extends Skill {
+  constructor(id, sess, boss_, type){ super({id,name:pickName(id),role:""}); this.kind="person"; this.look=Object.assign({},lookFor("사람"+id),{badge:true}); this.sess=sess; this.by=boss_||null; this.type=type||"";
+    this.x=2*T+8; this.y=9*T+14; this.state="working"; this.doing="출근했어요"; this.tool=""; this.mode="work"; this.lineUntil=0; }
+  goal(now){
+    if (this.mode==="report"){ // 부른 사람에게 가서 보고하고 나간다
+      if (!this.reportTile){ const t=this.by&&!this.by.gone?this.by.tile():[12,9]; this.reportTile=[[1,0],[-1,0],[0,1],[0,-1],[0,0]].map(d=>[t[0]+d[0],t[1]+d[1]]).find(([x,y])=>blocked[y]&&blocked[y][x]===false)||[12,9]; this.reportEnd=now+15000; }
+      return {tile:this.reportTile,px:null,key:"report"}; }
+    if (this.mode==="leave") return {tile:[1,9],px:null,key:"bye"};
+    return this.spot ? {tile:this.spot,px:null,key:this.mode==="rest"?"rest":"job"} : {tile:this.tile(),px:null,key:"stay"}; }
   home(){ return false; }
-  gone(){ return this.leaving && this.goalKey.startsWith("bye") && !this.path.length; }
+  arrived(){ return !this.moving && !this.path.length; }
+  update(dt,now){ super.update(dt*(this.mode==="rest"?.5:1),now);
+    if (this.state==="error" && now>this.errorUntil) this.state="working";
+    if (this.mode==="report" && this.goalKey.startsWith("report") && (this.arrived() || now>this.reportEnd)){ this.mode="leave"; if (this.by&&!this.by.gone){ fx.text(this.x,this.y-24,"보고!","#ffd166"); } }
+    if (this.mode==="leave" && this.goalKey.startsWith("bye") && this.arrived()) this.gone=true; }
+  text(){ const s=Math.floor((Date.now()-this.lastEventAt)/60000); return this.state==="working"&&s>=1 ? this.doing+" ("+s+"분째)" : this.doing; }
 }
+const peopleIn = sess => people.filter(p=>p.sess===sess&&!p.gone&&p.mode!=="report"&&p.mode!=="leave");
+const byLine = p => p.by ? p.by.name+(josa(p.by.name)?"이":"가")+" 부름" : "";
+const josa = w => { const c=String(w).charCodeAt(String(w).length-1)-0xAC00; return c>=0&&c<11172&&c%28>0; };
+function hire(id, sess, by, type, quiet){
+  let p=personOf[id];
+  if (p && !p.gone){ if (p.mode==="report"||p.mode==="leave"){ p.mode="work"; p.reportTile=null; } return p; }
+  p=personOf[id]=new Person(id,sess,by,type); people.push(p); panelDirty=true;
+  sendTo(p, by&&by.roomKey&&ROOMS[by.roomKey]&&by.roomKey!=="L" ? by.roomKey : "V");
+  if (quiet){ [p.x,p.y]=[p.spot[0]*T+8,p.spot[1]*T+14]; return p; }
+  if (by){ p.say(by.name+"님이 불러서 왔어요"); p.lineUntil=performance.now()+7000; log(p,"도우러 왔어요 ("+byLine(p)+")","#5be08c"); }
+  else log(p,"출근해서 일을 시작했어요","#5be08c");
+  return p;
+}
+function goHome(p, quiet){ // 서브에이전트: 보고하고 나가기
+  if (!p || p.gone || p.mode==="report" || p.mode==="leave") return;
+  if (quiet){ p.gone=true; return; }
+  p.mode="report"; p.reportTile=null; p.state="done"; p.say(p.by?p.by.name+"님, 다 했어요!":"다 했어요!"); log(p,p.by?p.by.name+"에게 보고하고 나가요":"일을 마치고 나가요","#5cb8ff"); panelDirty=true;
+}
+function rest(p, text){ p.mode="rest"; p.state="idle"; p.roomKey=null; p.spot=null; sendTo(p,"L"); p.say(text); panelDirty=true; }
+function quit(p, quiet){ if (!p||p.gone||p.mode==="leave") return; if (quiet){ p.gone=true; return; } p.mode="leave"; p.state="idle"; p.say("퇴근할게요"); log(p,"대화를 마치고 퇴근했어요","#5cb8ff"); }
 
 /* 강의용 보기. office/강의용-보기.js 가 있으면 거기 적힌 것만 이름이 보인다.
    파일이 잘못 적혀 있으면 모두 가린다. 껐다 켜는 버튼은 일부러 두지 않았다(강의 중에 잘못 눌리지 않게). */
@@ -927,19 +994,6 @@ function pathVisible(rel){
   if (!r.includes("/") || r.startsWith("office/")) return SAFE_FILES.includes(base(r));
   return LEC.folders.some(f=>r.startsWith(f+"/"));
 }
-function safeLabel(name, inp){
-  const f=inp.file_path, rel=f?relPath(f):null, nm=rel!=null&&pathVisible(rel)?": "+base(rel):"";
-  switch(name){
-    case "WebSearch": return "검색하는 중"; case "WebFetch": return "웹페이지 읽는 중";
-    case "Read": return "파일 읽기"+nm; case "Write": return "작성"+nm; case "Edit": case "MultiEdit": return "수정"+nm;
-    case "Bash": return "명령 실행"; case "Glob": case "Grep": return "파일 찾는 중";
-    case "Skill": { const k=findSkill(inp.skill||inp.name||""); return k&&k.name ? "스킬 사용: "+k.name : "스킬 사용"; }
-    case "TodoWrite": case "TaskCreate": case "TaskUpdate": return "할 일 정리";
-    case "Agent": case "Task": return "직원에게 지시";
-  }
-  return isSpawn(name) ? "직원에게 지시" : /wait_agent$/.test(name) ? "직원을 기다리는 중" : name==="apply_patch" ? "파일 수정" : String(name).startsWith("mcp__") ? "커넥터 쓰는 중" : "도구 쓰는 중";
-}
-
 // 경로를 회사 폴더 기준으로 바꾼다. 폴더 밖이면 null. 윈도우 경로(C:\, /c/)도 맞춘다.
 const slash = p => { p=nfc(p).replace(/\\/g,"/").replace(/\/+/g,"/"); const m=/^\/?([a-zA-Z])(:?)\/(.*)$/.exec(p); return m && (m[2] || /^\/[a-zA-Z]\//.test(p)) ? m[1].toLowerCase()+":/"+m[3] : p; };
 const ROOT2 = (()=>{ try{ return slash(decodeURIComponent(location.pathname)).replace(/\/office\/[^\/]*$/,""); }catch(e){ return ""; } })();
@@ -977,18 +1031,19 @@ function findSkill(name){
 }
 // 서 있을 빈자리를 고른다.
 function pickSpot(key, me){
-  const all=roomSpots(key), busy=new Set([...skills,...guests].filter(a=>a!==me&&a.spot).map(a=>a.spot.join()));
+  const all=roomSpots(key), busy=new Set([...skills,...people].filter(a=>a!==me&&a.spot).map(a=>a.spot.join()));
   return all.find(p=>!busy.has(p.join())) || all[hashStr(me.id)%all.length];
 }
-function sendTo(a, key){ if (a.roomKey===key && a.spot) return; a.roomKey=key; a.spot=pickSpot(key,a); }
-function callSkill(who, k, quiet, roomKey){
+// 방 번호(d0, d1..)는 방이 늘면 바뀌므로 이름도 기억해 둔다.
+const roomNameOf = key => (DEPT_ROOMS.find(r=>r.key===key)||{name:key}).name, roomKeyOf = n => ROOMS[n]&&!/^d\d/.test(n) ? n : (DEPT_ROOMS.find(r=>r.name===n)||{}).key;
+function sendTo(a, key){ if (a.roomKey===key && a.spot) return; if (!ROOMS[key]) key="V"; a.roomKey=key; a.roomName=roomNameOf(key); a.spot=pickSpot(key,a); }
+function callSkill(who, k, quiet, roomKey, t){
   if (owner[who]===k) return; release(who, quiet);
   owner[who]=k; usedToday.set(k.id,(usedToday.get(k.id)||0)+1);
-  if (k.state==="idle"){ k.state="working"; }
-  const lr=!roomKey&&lastRoom[who]?roomByName(lastRoom[who]):null;
-  k.state="working"; k.tools++; k.lastEventAt=Date.now(); sendTo(k, roomKey||(lr&&lr.key)||"B");
+  const p=personOf[who], lr=!roomKey&&lastRoom[who]?roomByName(lastRoom[who]):null;
+  k.state="working"; k.tools++; k.lastEventAt=t||Date.now(); sendTo(k, roomKey||(lr&&lr.key)||(p&&p.mode==="work"&&p.roomKey)||"V");
   if (k.global) k.shown=true;
-  if (!quiet){ k.say("불려 나왔어요"); fx.text(k.x,k.y-22,"호출!","#5be08c"); log(k,"불려 나왔어요","#5be08c"); }
+  if (!quiet){ k.say(p?p.name+"님이 불렀어요":"불려 나왔어요"); fx.text(k.x,k.y-22,"호출!","#5be08c"); log(k,"불려 나왔어요"+(p?" ("+p.name+")":""),"#5be08c"); }
   panelDirty=true;
 }
 function release(who, quiet){
@@ -998,68 +1053,113 @@ function release(who, quiet){
   if (!quiet){ k.say("일을 마쳤어요"); log(k,"일을 마치고 자리로 돌아가요","#5cb8ff"); }
   panelDirty=true;
 }
-function dropGuests(test){ for (const g of guests) if (!g.leaving && test(g)){ g.leaving=true; g.say("다 했어요"); } }
+const sessOf={}, calls={}, stopped={}; // agent_id -> 대화 번호, 대화별로 아직 짝을 못 찾은 호출, 끝난 시각
 
 function takeActs(){
   const list=actBuf.filter(x=>x&&x.n); actBuf=[];
   if (!list.length || !brain) return;
   const now=Date.now()/1000, quiet=actFirst, midnight=new Date().setHours(0,0,0,0)/1000, next=new Set();
+  // 0.4.1까지의 기록에는 대화 번호가 없다. 새 기록이 오면 번호 없는 사람은 같은 대화일 수 있으므로 지운다.
+  const numbered=list.some(x=>x.i); if (numbered && personOf.main){ release("main",true); personOf.main.gone=true; }
   for (const ev of list){
     next.add(ev.n); if (actSeen.has(ev.n)) continue;
-    if (quiet && now-ev.t>600){ // 켜기 전의 옛 사건은 오늘 쓴 스킬만 센다
-      if (ev.t>=midnight && ev.tool==="Skill"){ const k=findSkill(ev.skill); if (k) usedToday.set(k.id,(usedToday.get(k.id)||0)+1); } continue; }
+    if (quiet && now-ev.t>KEEP_MIN*60){ // 켜기 전의 옛 사건은 오늘 쓴 스킬만 센다
+      if (ev.t>=midnight && ev.tool==="Skill" && ev.ev==="PreToolUse"){ const k=findSkill(ev.skill); if (k) usedToday.set(k.id,(usedToday.get(k.id)||0)+1); } continue; }
+    if (numbered && !ev.i) continue;
     onAct(ev, quiet);
   }
   actSeen=next; actFirst=false; panelDirty=true;
 }
+/* 소식이 끊긴 사람을 언제 내보낼지(분). 도구를 돌리는 중이면 오래 걸리는 명령일 수 있어 더 기다린다.
+   KEEP_MIN 은 화면을 새로 열었을 때 되짚어 보는 시간이기도 하다. */
+const THINK_MIN=10, KEEP_MIN=60;
+function tidyPeople(){
+  const now=Date.now();
+  for (const p of people){ const m=(now-p.lastEventAt)/60000; if (p.mode==="report"||p.mode==="leave") continue;
+    const helping=people.some(q=>q.by===p&&!q.gone&&q.mode==="work"), limit=p.mode==="rest"||p.tool||helping?KEEP_MIN:THINK_MIN;
+    if (m>limit){ release(p.id,true); if (p.by) goHome(p,false); else if (p.mode==="rest") quit(p,false); else rest(p,"소식이 없어서 쉬고 있어요"); } }
+  if (people.some(p=>p.gone)){ for (const p of people) if (p.gone) delete personOf[p.id]; people=people.filter(p=>!p.gone); panelDirty=true; }
+}
 function onAct(ev, quiet){
-  const isSub=!!ev.a||/^Subagent/.test(ev.ev), who=ev.a||(isSub&&ev.w)||"main", sub=isSub&&ev.w&&ev.w!=="main"&&byId[ev.w]||null;
+  const sess=ev.i||"main", isSub=!!ev.a||/^Subagent/.test(ev.ev), who=isSub?(ev.a||ev.w||sess):sess, t=ev.t*1000;
+  const sub=isSub&&ev.w&&ev.w!=="main"&&byId[ev.w]||null; // 부서 직원(직원 파일이 있는 서브에이전트)
+  if (isSub) sessOf[who]=sess;
+  const mine = w => w===sess || sessOf[w.split("#")[0]]===sess;
+  // 이 사건을 낸 사람. 부서 직원은 자기 책상에 앉으므로 따로 만들지 않는다. 같은 직원이 둘 불리면 둘째부터는 사람으로 나온다.
+  const own = sub && (!sub.runId || sub.runId===who || quiet);
+  if (own && ev.ev!=="SubagentStop" && !stopped[who]) sub.runId=who;
+  let me = own ? null : personOf[who]; if (me&&me.gone) me=null;
+  const boss_ = () => { const c=calls[sess]||[], i=c.findIndex(x=>!x.used&&x.sub===(ev.w||"")), j=i>=0?i:c.findIndex(x=>!x.used); if (j<0) return personOf[sess]||null; c[j].used=true; return c[j].by; };
   switch(ev.ev){
-    case "SessionStart": lightShelf("rule", !LEC||!wordHit("CLAUDE.md")?"CLAUDE.md":"", quiet); return;
+    case "SessionStart": lightShelf("rule","CLAUDE.md",quiet); return;
+    case "SessionEnd": for (const w of Object.keys(owner)) if (mine(w)) release(w,quiet); for (const p of people) if (p.sess===sess) p.by?goHome(p,quiet):quit(p,quiet); delete calls[sess]; return;
     case "UserPromptSubmit": {
-      release("main",quiet);
-      if (!/^\s*<task-notification>/.test(ev.q||"")) delete lastRoom.main; // 새 지시면 새 일이다
+      release(sess,quiet);
+      const note=/^\s*<task-notification>/.test(ev.q||"");
+      if (!note) delete lastRoom[sess]; // 새 지시면 새 일이다
+      me=hire(sess,sess,null,"",quiet); me.lastEventAt=t; me.tool=""; me.state="working";
+      if (me.mode!=="work"){ me.mode="work"; me.roomKey=null; sendTo(me,"V"); } else if (!note) sendTo(me,"V");
+      me.say(note?"동료 보고를 듣는 중":"생각하는 중");
+      if (!quiet && !note){ const q=LEC?"":cut(ev.q,40); boss.say(me.name+"에게 맡겼어요"+(q?": "+q:"")); boss.state="working"; boss.calmAt=performance.now()+5000; log(boss,me.name+"에게 일을 맡겼어요"+(q?": "+q:""),"#ffd166"); }
       const q=String(ev.q||""), m=/^\s*\/([^\s\/]+)/.exec(q); // 사용자가 /이름 으로 부르면 Skill 사건 없이 이 글로만 온다
       let k=m&&findSkill(m[1]);
       if (!k) for (const d of q.matchAll(/\$([\w:.-]+)/g)) if (k=findSkill(d[1])) break; // Codex 는 $이름
-      if (k) callSkill("main",k,quiet); return; }
-    case "Stop": if (ev.bg){ release("main",quiet); return; }
-      for (const w of Object.keys(owner)) release(w,quiet); dropGuests(()=>true); if (quiet) guests=[]; return;
+      if (k) callSkill(sess,k,quiet,null,t); return; }
+    case "Stop": {
+      me=personOf[sess]; release(sess,quiet);
+      if (ev.bg!=="1"){ for (const w of Object.keys(owner)) if (mine(w)) release(w,quiet); for (const p of peopleIn(sess)) if (p.by) goHome(p,quiet); calls[sess]=[]; staff.forEach(s=>{ if (sessOf[s.runId]===sess) s.runId=null; }); }
+      if (me&&!me.gone){ me.lastEventAt=t; me.tool="";
+        if (ev.bg==="1"){ me.state="working"; me.mode="work"; me.say("동료들을 기다리는 중"); }
+        else { if (!quiet) log(me,"일을 마쳤어요","#5cb8ff"); rest(me, ev.bg?"뒤에서 도는 명령을 기다려요":"다 했어요. 쉬는 중"); if (quiet&&me.spot) [me.x,me.y]=[me.spot[0]*T+8,me.spot[1]*T+14]; } }
+      return; }
     case "SubagentStart": {
-      if (sub){ // 직원 파일에 미리 얹은 스킬은 사건이 오지 않으므로, 명부에 적힌 대로 같이 부른다
-        const r=roomByName(sub.dept); (sub.skills||"").split(",").map(findSkill).filter(Boolean).forEach((k,i)=>callSkill(who+(i?"#"+i:""),k,quiet,r&&r.key)); return; }
-      if (lastMainTool==="Skill" && owner.main){ owner[who]=owner.main; return; } // 스킬이 스스로 나뉘어 도는 경우(context: fork)
-      if (!who || who==="main" || guests.some(g=>g.id===who) || guests.length>=12) return;
-      const g=new Guest(who, LEC?"도우미":(ev.w||"도우미")); g.lastEventAt=Date.now(); guests.push(g); if (owner.main && owner.main.roomKey) sendTo(g,owner.main.roomKey);
-      if (!quiet){ g.say("도우러 왔어요"); log(g,"도우러 왔어요","#5be08c"); } return; }
-    case "SubagentStop": delete lastRoom[who]; for (const w of Object.keys(owner)) if (w===who||w.startsWith(who+"#")) release(w,quiet); dropGuests(g=>g.id===who); return;
+      const by=boss_();
+      if (by&&by.lastEventAt) by.lastEventAt=Math.max(by.lastEventAt,t);
+      if (own){ if (!quiet) sub.by=by; // 직원 파일에 미리 얹은 스킬은 사건이 오지 않으므로, 명부에 적힌 대로 같이 부른다
+        const r=roomByName(sub.dept); (sub.skills||"").split(",").map(findSkill).filter(Boolean).forEach((k,i)=>callSkill(who+(i?"#"+i:""),k,quiet,r&&r.key,t)); return; }
+      me=hire(who,sess,by,ev.w,quiet); me.lastEventAt=t;
+      // 스킬이 스스로 나뉘어 도는 경우(context: fork): 부른 사람이 쓰던 스킬이 따라간다
+      const from=by?by.id:sess; if (lastTool[from]==="Skill" && owner[from]) owner[who]=owner[from];
+      return; }
+    case "SubagentStop": delete lastRoom[who]; stopped[who]=ev.t; for (const w of Object.keys(owner)) if (w===who||w.startsWith(who+"#")) release(w,quiet);
+      if (sub&&sub.runId===who) sub.runId=null; if (me){ me.lastEventAt=t; goHome(me,quiet); } return;
+    case "PermissionRequest": if (me){ me.lastEventAt=t; me.state="waiting"; me.say("허락 기다리는 중"); if (!quiet) log(me,words.waiting,"#ffb347"); } return;
+    case "PostToolUse": case "PostToolUseFailure": if (me&&me.mode==="work"){ me.lastEventAt=t; me.tool=""; me.state="working";
+        if (ev.ev!=="PostToolUse"&&!quiet){ me.state="error"; me.errorUntil=performance.now()+3000; fx.smoke(me.x,me.y-16); me.say("잘 안 됐어요. 다시 해 볼게요"); } } return;
     case "PreToolUse": break;
     default: return;
   }
-  if (who==="main") lastMainTool=ev.tool;
-  const home = sub ? roomByName(sub.dept) : null;
+  if (stopped[who] && ev.t-stopped[who]<3) return; // 끝난 뒤에 늦게 적힌 사건
+  if (!own){ me=hire(who,sess,isSub?personOf[sess]||null:null,ev.w,quiet); me.lastEventAt=t; me.tool=ev.tool||"?"; me.state="working"; if (me.mode!=="work"){ me.mode="work"; me.roomKey=null; sendTo(me,"V"); } }
+  const actor=me||sub; lastTool[who]=ev.tool;
+  if (!quiet && actor){ bumpTool(me||{x:sub.x,y:sub.y,kind:"staff"}); }
+  const label=toolLabel(ev.tool,{file_path:ev.f,command:ev.cmd,description:ev.d,subagent_type:ev.sub,skill:ev.skill,query:ev.s,url:ev.u});
+  if (me){ me.say(label); if (!quiet) log(me,label); }
+  if (ev.tool==="Agent"||ev.tool==="Task"||isSpawn(ev.tool)){ (calls[sess]=(calls[sess]||[]).filter(c=>!c.used||ev.t-c.t<600).slice(-40)).push({sub:ev.sub||ev.w||"",by:actor,t:ev.t});
+    const s2=byId[ev.sub||(isSpawn(ev.tool)?ev.w:"")]; if (s2&&s2.dept&&s2.state!=="working"&&!quiet){ s2.state="called"; s2.lastEventAt=Date.now(); s2.say("출근 중"); } return; }
+  const home = own ? roomByName(sub.dept) : null;
   if (ev.tool==="Skill"){
     let k=findSkill(ev.skill);
-    if (!k && ev.skill){ k=addSkill({id:nfc(ev.skill),g:1}); if (!k) return; }
-    if (k) callSkill(who,k,quiet,home&&home.key); return; }
+    if (!k && ev.skill) k=addSkill({id:nfc(ev.skill),g:1});
+    if (k) callSkill(who,k,quiet,home&&home.key,t); return; }
   // 스킬 안내문을 직접 펼쳐 읽는 것도 그 스킬을 쓰는 것으로 본다. Codex 는 늘 이렇게 쓴다.
-  const src=slash(ev.tool==="Read"?ev.f||"":/Bash|shell|exec/i.test(ev.tool||"")?ev.cmd||"":""), names=[...new Set([...src.matchAll(/\/([^\/\s"'*]+)\/SKILL\.md/g)].map(m=>m[1]))];
-  if (names.length===1){ const k=findSkill(names[0]); if (k && !/>\s*\S*SKILL\.md|\b(cp|mv|rm|mkdir|tee)\b/.test(src)){ callSkill(who,k,quiet,home&&home.key); return; } }
-  const pl=placeOf(ev), a=owner[who]||guests.find(g=>g.id===who);
+  const src=slash(ev.tool==="Read"?ev.f||"":/Bash|shell|exec/i.test(ev.tool||"")?ev.cmd||"":""), names=[...new Set([...src.matchAll(/\/([^\/\s"'*$]+)\/SKILL\.md/g)].map(m=>m[1]))];
+  if (names.length===1){ const k=findSkill(names[0]); if (k && !/>\s*\S*SKILL\.md|\b(cp|mv|rm|mkdir|tee)\b/.test(src)){ callSkill(who,k,quiet,home&&home.key,t); return; } }
+  const pl=placeOf(ev), k=owner[who];
   if (pl && pl.shelf) lightShelf(pl.shelf,pl.title,quiet);
   const r=pl&&pl.room?roomByName(pl.room):null;
   if (pl&&pl.room) lastRoom[who]=pl.room;
-  if (r){ lit[r.key]={until:performance.now()+45000}; if (!quiet && !a) ping(r,pl.title); }
-  if (!a) return;
-  const key = r ? r.key : pl && pl.shelf && !pl.room ? "K" : null, before=a.roomKey;
-  a.lastEventAt=Date.now(); if (a!==owner[who]||a.state!=="idle") a.state="working";
-  if (key && (!home || key!==home.key)) sendTo(a,key); else if (!a.spot) sendTo(a,home?home.key:"B");
-  if (!quiet){ a.say(toolLabel(ev.tool,{file_path:ev.f,command:ev.cmd,description:ev.d,subagent_type:ev.sub,query:ev.s,url:ev.u}));
-    if (key && before!==key) log(a, r ? r.name+" 방으로 갔어요" : "책장으로 갔어요"); }
+  if (r) lit[r.name]={until:performance.now()+45000};
+  // 프로젝트 파일이면 그 방으로, 가린 프로젝트면 작업실로, 노트나 규칙이면(아직 방이 없을 때) 책장으로 간다.
+  const key = r ? r.key : pl&&pl.room ? "V" : pl&&pl.shelf ? "K" : null;
+  if (me && key && !(key==="K" && me.roomKey && /^d/.test(me.roomKey))){ const was=me.roomKey; sendTo(me,key); if (!quiet&&was!==me.roomKey&&r) log(me,r.name+" 방으로 갔어요"); }
+  if (k){ k.lastEventAt=t; k.state="working"; const was=k.roomKey;
+    if (key && (!home || key!==home.key)) sendTo(k,key); else if (!k.spot) sendTo(k,home?home.key:"V");
+    if (!quiet){ k.say(label); if (key&&was!==k.roomKey) log(k, r ? r.name+" 방으로 갔어요" : key==="K" ? "책장으로 갔어요" : "작업실로 갔어요"); } }
 }
-const lit={};                         // 방 key -> 언제까지 불을 켜 둘지
+const lastTool={};
+const lit={};                         // 방 이름 -> 언제까지 불을 켜 둘지
 function lightShelf(id,title,quiet){ const s=SHELVES.find(x=>x.id===id); if (!s||quiet) return; s.until=performance.now()+9000; s.title=title; }
-function ping(r,title){ const cx=(r.x0+r.x1+1)/2*T; if (title) fx.text(cx,(r.y0+1.6)*T,title,"#ffd166"); }
 
 /* 목록(state/_brain.js)을 받는다. 강의용 보기에서는 여기서 이름을 지운 뒤에만 화면 쪽으로 넘긴다. */
 let notes=[], noteHidden=0, noteSig=null, panelDirty=true;
@@ -1104,9 +1204,11 @@ function buildSkills(celebrate){
   SEATS.total=base_.length;
   return celebrate && had.size ? base_.filter(k=>!had.has(k.id)) : [];
 }
+// 도면이 바뀌면 있던 방을 이름으로 다시 찾아간다.
+function reroom(a){ if (!a.roomKey) return; const key=roomKeyOf(a.roomName); a.roomKey=null; a.spot=null; sendTo(a,key||"V"); }
 // 도면이 정해진 뒤 자리를 나눠 준다. 뒷줄(빽빽한 줄)부터 위에서 아래로.
 function seatSkills(hires){
-  crowdDirty=true; if (!BAND) return;
+  crowdDirty=true; if (!BAND){ for (const p of people){ p.goalKey=""; p.path=[]; reroom(p); } return; }
   const r=seatRows(COLS), x0=BAND.x0*T+4, list=skills.filter(k=>!k.global), tight=SEATS.named?list.filter(k=>!k.name):list, wide=SEATS.named?list.filter(k=>k.name):[];
   const bot=(BAND.y1+1)*T;
   wide.forEach((k,i)=>{ const row=Math.floor(i/r.pn), inRow=Math.min(r.pn, wide.length-row*r.pn), step=r.w/inRow;
@@ -1116,7 +1218,9 @@ function seatSkills(hires){
   for (const k of list){ const fresh=hires.includes(k);
     if (fresh){ k.x=2*T+8; k.y=9*T+14; } else if (k.fresh || k.state==="idle"){ [k.x,k.y]=k.seat; }
     k.fresh=false; k.goalKey=""; k.path=[]; k.finalPx=null;
-    if (k.state!=="idle" && k.roomKey){ const key=k.roomKey; k.roomKey=null; k.spot=null; if (ROOMS[key]) sendTo(k,key); else sendTo(k,"B"); } }
+    reroom(k); }
+  for (const p of people){ p.goalKey=""; p.path=[]; p.finalPx=null; p.reportTile=null; reroom(p);
+    const [tx,ty]=p.tile(); if (!blocked[ty] || blocked[ty][tx]!==false){ const q=p.spot||[2,9]; p.x=q[0]*T+8; p.y=q[1]*T+14; } }
   for (const k of skills.filter(k=>k.global)){ k.seat=[2*T+8,9*T+14]; k.goalKey=""; }
 }
 // 자리에 앉아 있는 스킬 직원은 움직이지 않으므로 한 장으로 미리 그려 둔다. 수가 많아도 느려지지 않는다.
@@ -1133,7 +1237,7 @@ function drawCrowd(g){
 }
 // 방의 불, 책장의 불
 function drawLights(g, now){
-  for (const r of DEPT_ROOMS){ if (!r.mini) continue; const on=lit[r.key]&&lit[r.key].until>now;
+  for (const r of DEPT_ROOMS){ if (!r.mini) continue; const on=lit[r.name]&&lit[r.name].until>now;
     if (!on) px(g,"#0d0b1459",r.x0*T,r.y0*T,(r.x1-r.x0+1)*T,(r.y1-r.y0+1)*T); }
   if (!BAND) return;
   for (const s of SHELVES){ const on=s.until>now; if (on) drawShelf(g,s,true);
@@ -1149,7 +1253,20 @@ let panelEls=null;
 function brainPanel(){ // buildRoster 가 부른다
   if (demo || !brain) { panelEls=null; return null; }
   const mk=(t,c)=>{ const e=document.createElement(t); if(c) e.className=c; return e; };
-  const n=mk("div"), s=mk("div"); panelEls={n,s}; panelDirty=true; return panelEls;
+  const p=mk("div"), n=mk("div"), s=mk("div"); panelEls={p,n,s}; peopleSig=""; panelDirty=true; return panelEls;
+}
+// 일하는 클로드 목록. 누가 불렀는지는 이름 옆에 적는다.
+let peopleSig="";
+function paintPeople(){
+  if (!panelEls || !panelEls.p) return;
+  const order=[]; const walk=p=>{ order.push(p); people.filter(q=>q.by===p).forEach(walk); }; people.filter(p=>!p.by||!people.includes(p.by)).forEach(walk);
+  const rowsNow=order.map(p=>({p, role:p.by?(LEC?"":p.type)+" · "+byLine(p):"클로드", chip:p.mode==="rest"?"쉬는 중":p.mode==="leave"?"퇴근":p.mode==="report"?"보고 중":STATE_KO[p.state], cls:p.mode==="rest"||p.mode==="leave"?"idle":p.mode==="report"?"done":p.state, doing:p.text()}));
+  const sig=JSON.stringify(rowsNow.map(r=>[r.p.id,r.p.name,r.role,r.chip,r.cls,r.doing,hover===r.p])); if (sig===peopleSig) return; peopleSig=sig;
+  const h=document.createElement("h2"); h.textContent="클로드 직원 ("+people.length+")"; panelEls.p.replaceChildren(h);
+  for (const {p,role,chip,cls,doing} of rowsNow){ const r=document.createElement("div"); r.className="who"+(hover===p?" hl":""); r.innerHTML=`<div class="sw"></div><div class="nm"></div><div class="chip"></div><div class="doing"></div>`;
+    r.style.marginLeft=p.by?"14px":""; r.children[0].style.background=p.look.shirt; const sm=document.createElement("small"); sm.textContent=" "+role.replace(/^ · /,""); r.children[1].append(p.name,sm);
+    r.children[2].className="chip s-"+cls; r.children[2].textContent=chip; r.children[3].textContent=doing; r.onclick=()=>{ highlight=p; highlightUntil=performance.now()+4000; }; panelEls.p.appendChild(r); }
+  if (!people.length){ const e=document.createElement("p"); e.className="empty"; e.style.margin="2px 6px 4px"; e.textContent="지금 일하는 클로드가 없어요. 말을 걸면 출근해요"; panelEls.p.appendChild(e); }
 }
 function paintPanel(){
   if (!panelEls || !panelDirty) return; panelDirty=false;
@@ -1384,6 +1501,7 @@ function drawAgent(g, a, now){
     px(g,"#1f1b2b",cx,cy+5,10,5); px(g,a.isBoss?"#7a2e1e":"#3c3456",cx+1,cy+6,8,3);
     if (a.state==="working"){ const k=Math.floor(now/120)%2; px(g,a.look.skin,X+1+k,Y+9,2,2); px(g,a.look.skin,X+9-k,Y+9,2,2); }
   }
+  if (a.look.badge && a.dir!=="up"){ px(g,"#fff",X+(a.dir==="left"?5:7),Y+11,2,3); px(g,"#d97757",X+(a.dir==="left"?5:7),Y+11,2,1); } // 사원증
   if (a.kind && a.state==="working" && !a.moving) drawLaptop(g,a,now);
   // 머리 위 표시
   const headY = Y-2;
@@ -1398,28 +1516,36 @@ function drawAgent(g, a, now){
 // (마우스를 올린 사람, 일하는 사람, 팀장이 먼저 자리를 잡는다. 건너뛴 이름은 옆 명단과 마우스 올리기로 볼 수 있다.)
 let nameRects = []; // 이번 프레임에 그린 이름표 자리. 말풍선이 이름을 가리지 않게 피한다.
 function drawNames(g, now){
-  const rank = a => (a===hover || (highlight===a && now<highlightUntil)) ? 0 : a.state!=="idle" ? 1 : a.isBoss ? 2 : 3;
-  const list = [boss,...staff,...guests,...skills.filter(k=>k.name && k.shown && (SEATS.named || !k.home() || k===hover || (highlight===k&&now<highlightUntil)) && (!k.global||!k.home()))].sort((p,q)=>rank(p)-rank(q) || p.y-q.y);
+  const rank = a => (a===hover || (highlight===a && now<highlightUntil)) ? 0 : a.kind==="person" ? 1 : a.state!=="idle" ? 2 : a.isBoss ? 3 : 4;
+  const list = [boss,...staff,...people,...skills.filter(k=>k.name && k.shown && (SEATS.named || !k.home() || k===hover || (highlight===k&&now<highlightUntil)) && (!k.global||!k.home()))].sort((p,q)=>rank(p)-rank(q) || p.y-q.y);
   const placed = nameRects = [];
   for (const a of list){
     const u = useFont(g,6), name = fitText(g, a.name, a.kind==="skill" ? (a.home() ? (NAMED_W-5)*K : 80*K) : Math.max(44*K, 48*DPR));
     const w = g.measureText(name).width+4*u, h = 14*u, x = a.x*K-w/2, y = Math.round((a.y+1)*K);
     if (placed.some(r => x < r.x+r.w+u && r.x < x+w+u && y < r.y+r.h && r.y < y+h)) continue;
     placed.push({x,y,w,h});
-    tag(g, name, a.x*K, y, 6, a.isBoss? "#ffd166" : "#f3ecdc", {bg:"#000000b3"});
+    // 사람은 밝은 명찰(왼쪽에 옷 색 띠), 스킬은 어두운 이름표
+    if (a.kind==="person"){ tag(g, name, a.x*K, y, 6, "#2a2238", {bg:"#fff3d6", frame:"#000"}); dpx(g, a.look.shirt, Math.round(a.x*K-w/2), y, 2*u, h); }
+    else tag(g, name, a.x*K, y, 6, a.isBoss? "#ffd166" : a.kind==="skill" ? "#8fe3d6" : "#f3ecdc", {bg:a.kind==="skill"?"#0f2b2bd9":"#000000b3"});
   }
+}
+// 부른 사람과 불려 온 사람을 잠깐 점선으로 잇는다.
+function drawLines(g, now){
+  for (const p of people) if (p.by && !p.by.gone && (p.lineUntil>now || p===hover || p.by===hover || p.mode==="report")){
+    const dx=p.by.x-p.x, dy=p.by.y-p.y, n=Math.floor(Math.hypot(dx,dy)/7), o=(now/120)%1;
+    for (let i=0;i<n;i++) px(g, "#ffd166", Math.round(p.x+dx*(i+o)/n), Math.round(p.y-8+dy*(i+o)/n), 2, 1); }
 }
 function drawBubbles(g, now){
   const used = BV ? nameRects.slice() : null, said = new Set();
-  for (const a of [...staff,boss,...guests,...skills]){
-    if (a===boss && owner.main && a.state==="working" && a!==hover) continue; // 스킬 직원이 같은 말을 하고 있다
-    const fresh = now - a.changedAt < (a.kind?8000:5000);
-    const show = a===hover || (highlight===a&&now<highlightUntil) || a.state==="waiting" || a.state==="error" || (fresh && a.state!=="idle") ;
+  for (const a of [...people,...staff,boss,...skills]){
+    const fresh = now - a.changedAt < (a.kind?8000:5000), person=a.kind==="person";
+    const show = a===hover || (highlight===a&&now<highlightUntil) || a.state==="waiting" || a.state==="error" || (fresh && a.state!=="idle") || (person && (a.state==="working" || fresh));
     if (!show) continue;
-    if (used){ if (a!==hover && said.has(a.doing)) continue; said.add(a.doing); } // 직원과 스킬이 같은 말을 하면 한 번만
+    const text = person ? a.text() : a.doing;
+    if (used){ if (a!==hover && !person && said.has(a.doing)) continue; said.add(a.doing); } // 사람과 스킬이 같은 말을 하면 한 번만
     const c = a.state==="waiting"?"#ffe9a8": a.state==="error"?"#ffc2c8": a.state==="done"?"#cfe8ff":"#fff8e8";
     const sit = a.seated();
-    bubble(g, Math.round(a.x), Math.round(a.y-21-(sit?0:1)), cut(a.doing,26), c, used);
+    bubble(g, Math.round(a.x), Math.round(a.y-21-(sit?0:1)), cut(text,person?30:26), c, used);
   }
 }
 
@@ -1427,15 +1553,16 @@ let last=performance.now();
 function frame(t){
   const dt=Math.min(.05,(t-last)/1000); last=t;
   const now=t;
-  for (const a of [boss,...staff,...guests]) a.update(dt, now);
+  for (const a of [boss,...staff,...people]) a.update(dt, now);
   for (const k of skills) if (!k.home()) k.update(dt, now);
-  if (guests.some(g=>g.gone())) guests=guests.filter(g=>!g.gone());
+  if (boss.calmAt && now>boss.calmAt){ boss.calmAt=0; boss.state="idle"; boss.doing="지시 기다리는 중"; }
   fx.update(dt);
   ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
   ctx.drawImage(bg,0,0);
   drawWindows(ctx, now); drawMonitors(ctx, now); drawServer(ctx, now); drawSteam(ctx, now);
   drawLights(ctx, now); drawCrowd(ctx);
-  const all=[boss,...staff,...guests,...skills.filter(k=>!k.home())].sort((p,q)=>p.y-q.y);
+  drawLines(ctx, now);
+  const all=[boss,...staff,...people,...skills.filter(k=>!k.home())].sort((p,q)=>p.y-q.y);
   for (const a of all) drawAgent(ctx,a,now);
   drawNames(ctx, now);
   fx.draw(ctx);
@@ -1451,7 +1578,7 @@ const rosterEl=document.getElementById("roster"), logEl=document.getElementById(
 let rows={};
 function buildRoster(){
   rosterEl.innerHTML=""; rows={};
-  const bp=brainPanel(); if (bp) rosterEl.append(bp.n);
+  const bp=brainPanel(); if (bp) rosterEl.append(bp.p,bp.n);
   const teams=[["팀장실",[boss]], ...deptOrder.map(n=>[n, staff.filter(s=>s.dept===n)])];
   for (const [tn,list] of teams){
     const h=document.createElement("h2"); h.textContent=tn+" ("+list.length+")"; rosterEl.appendChild(h);
@@ -1487,10 +1614,10 @@ function applyCompany(c, opts){
   deptOrder = deptOrder.filter(n=>names.includes(n)).concat(names.filter(n=>!before.has(n)));
   const newDepts = opts.celebrate ? names.filter(n=>!before.has(n)) : [];
   const hadRooms = new Set(DEPT_ROOMS.map(r=>r.name));
-  BV = brainView(deptOrder);
+  const hadBV = !!BV; BV = brainView(deptOrder);
+  if (BV && !hadBV && boss){ boss.state="idle"; boss.tools=0; boss.say("지시 기다리는 중"); boss.changedAt=-1e9; } // 이제 일은 사람 직원이 한다
   const newSkills = buildSkills(opts.celebrate);
-  if (!brain || demo){ guests=[]; for (const w of Object.keys(owner)) delete owner[w]; }
-  for (const k of Object.keys(lit)) delete lit[k];
+  if (!brain || demo){ people=[]; for (const w of Object.keys(personOf)) delete personOf[w]; for (const w of Object.keys(owner)) delete owner[w]; if (demo){ actFirst=true; actSeen=new Set(); } }
   document.body.classList.toggle("brain", !!BV); document.body.classList.toggle("noStaff", !list.length);
   DEPT_LIST = deptOrder.map(n=>({name:n, ids:list.filter(x=>x.dept===n).map(x=>x.id)})).concat(BV?BV.rooms:[]);
   arrange(true);
@@ -1518,7 +1645,7 @@ function applyCompany(c, opts){
   }
   for (const a of hires) log(a, "입사했어요. 잘 부탁드려요", "#5be08c");
   for (const k of newSkills.slice(0,12)){ k.say("새로 들어온 스킬이에요"); log(k, "새 스킬 직원이 들어왔어요", "#5be08c"); }
-  if (opts.celebrate && BV) for (const r of DEPT_ROOMS) if (r.mini && !hadRooms.has(r.name)){ lit[r.key]={until:performance.now()+45000};
+  if (opts.celebrate && BV) for (const r of DEPT_ROOMS) if (r.mini && !hadRooms.has(r.name)){ lit[r.name]={until:performance.now()+45000};
     fx.confetti((r.x0+3)*T,(r.y0+1.5)*T); fx.text((r.x0+3)*T,(r.y0+1)*T,"새 방","#ffd166"); log(boss,"새 방이 생겼어요: "+r.name,"#ffd166"); }
 }
 // 도면이 바뀐 뒤: 가던 길을 잊고, 벽이나 책상 속에 있게 된 사람은 라운지로 옮긴다.
@@ -1544,9 +1671,9 @@ function refreshPanel(){
     r.children[3].textContent=a.doing; r.classList.toggle("hl", hover===a);
     if (!a.isBoss){ if(["working","waiting","called","error"].includes(st)) work++; if(st==="done") done++; }
   }
-  for (const [w,k] of Object.entries(owner)) if (Date.now()-k.lastEventAt>600000) release(w,true);
-  dropGuests(g=>Date.now()-g.lastEventAt>600000);
-  work+=skills.filter(k=>k.state==="working").length; paintPanel();
+  for (const [w,k] of Object.entries(owner)) if (!personOf[w] && Date.now()-k.lastEventAt>600000) release(w,true);
+  tidyPeople(); work+=people.filter(p=>p.mode==="work").length; paintPanel(); paintPeople();
+  document.getElementById("stPeople").textContent=people.length;
   document.getElementById("stSkill").textContent=skills.filter(k=>!k.global).length;
   document.getElementById("stNote").textContent=notes.length+noteHidden;
   document.getElementById("stStaff").textContent=staff.length;
@@ -1569,7 +1696,7 @@ function showBriefing(text, by){
 }
 cv.addEventListener("mousemove",ev=>{
   const r=cv.getBoundingClientRect(), x=(ev.clientX-r.left)/r.width*W, y=(ev.clientY-r.top)/r.height*H;
-  hover=null; for (const a of [...skills.filter(k=>k.name&&(!k.global||!k.home())),...guests,boss,...staff]) if (Math.abs(a.x-x)<7 && y>a.y-18 && y<a.y+4) hover=a;
+  hover=null; for (const a of [...skills.filter(k=>k.name&&(!k.global||!k.home())),...people,boss,...staff]) if (Math.abs(a.x-x)<7 && y>a.y-18 && y<a.y+4) hover=a;
   cv.style.cursor=hover?"pointer":"default";
 });
 cv.addEventListener("mouseleave",()=>hover=null);
