@@ -7,8 +7,8 @@
 | `expense/` | 기본편 준비에서 받는 (주)온결리빙 재무 공유폴더 (2026년 1월부터 9월까지, 7개 팀 팀원별 경비 포함). 폴더 규칙 파일 `CLAUDE.md` 포함 |
 | `10월-드라이브/` | 기본편 실습 5. 바탕화면에 받아 각자 구글 드라이브에 올리는 10월 자료 |
 | `report-deck/` | 남이 만든 스킬 받아 쓰기 예시 |
-| `skills/` | 나만의 AI 오피스로 만든 회사 폴더에 하나씩 더하는 스킬. `idea` (생각 적기), `learn` (읽은 글 정리해 넣기), `humanizer` (AI 티 나는 글 다듬기) |
-| `plugins/` | 클로드 코드와 Codex에서 쓰는 플러그인 모음. 지금은 `my-ai-office` (나만의 AI 오피스: 말로 부서와 직원을 만들고 도트 현황판으로 보는 실습) |
+| `skills/` | 나만의 AI 오피스로 만든 회사 폴더에 하나씩 더하는 스킬. `humanizer` (AI 티 나는 글 다듬기), `idea` (생각 적기), `learn` (읽은 글 정리해 넣기). `idea` 와 `learn` 은 `my-ai-office` 0.3.0부터 플러그인에 들어 있다 |
+| `plugins/` | 클로드 코드와 Codex에서 쓰는 플러그인 모음. 지금은 `my-ai-office` (나만의 AI 오피스: 말로 부서와 직원을 만들고 도트 현황판으로 보는 실습. 생각 적기, 읽은 글 넣기, 위키 점검도 들어 있다) |
 | `shop/` | 실전편(내 쇼핑몰 만들기). `기획서-예시.md` 는 기획이 막힐 때 받는 샘플 기획서, `완성본-디자인/` 은 디자인까지 끝난 예시 가게(작은 키링 가게)라 뒤처졌을 때 받아서 배포부터 이어간다 |
 
 모든 회사, 사람, 숫자는 실습용으로 만든 가상 자료입니다. `shop/` 의 상품 사진은 Unsplash 무료 사진이고 출처는 `shop/완성본-디자인/data/image-sources.md` 에 있습니다.
@@ -44,10 +44,10 @@ github.com/dongho108/claude-lecture-practice 저장소의 shop/완성본-디자�
 회사 폴더를 클로드 Code 탭에서 열고 이렇게 입력합니다. 받기가 끝나면 새 대화를 엽니다.
 
 ```
-github.com/dongho108/claude-lecture-practice 저장소의 skills/idea 폴더를 이 폴더의 .claude/skills/idea 로 받아줘
+github.com/dongho108/claude-lecture-practice 저장소의 skills/humanizer 폴더를 이 폴더의 .claude/skills/humanizer 로 받아줘
 ```
 
-다른 스킬은 `idea` 두 곳을 `learn` 이나 `humanizer` 로 바꿔 입력합니다. `humanizer` 는 [blader/humanizer](https://github.com/blader/humanizer)와 [claude-saturi](https://github.com/ahnbu/claude-saturi)를 바탕으로 고친 것이고, 둘 다 MIT 라이선스입니다(`skills/humanizer/LICENSE`).
+`idea` 와 `learn` 은 `my-ai-office` 플러그인(0.3.0부터)에 들어 있어 따로 받지 않아도 됩니다. 플러그인 없이 쓰려면 `humanizer` 두 곳을 `idea` 나 `learn` 으로 바꿔 입력합니다. `humanizer` 는 [blader/humanizer](https://github.com/blader/humanizer)와 [claude-saturi](https://github.com/ahnbu/claude-saturi)를 바탕으로 고친 것이고, 둘 다 MIT 라이선스입니다(`skills/humanizer/LICENSE`).
 
 ## 플러그인 설치
 

@@ -66,5 +66,9 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 - 시키는 법 예시 두 개:
   - "블로그 만드는 프로젝트 시작할래" 라고 하면 projects/블로그부/ 가 생기고 직원이 뽑힌다.
   - 북적이는 샘플 부서가 먼저 보고 싶으면 /my-ai-office:finance-sample (재테크부 13명). Codex에서는 $my-ai-office:finance-sample 이나 "재테크부 샘플 넣어줘".
+- 노트를 쌓는 법 세 줄:
+  - 생각 적기: "생각난 건데, 퇴근길 영어 듣기 채널 해보면 좋겠어. 적어둬"
+  - 읽은 글 넣기: "이 글 위키에 넣어줘" 뒤에 글 주소나 글 전체
+  - 점검하기: "위키 점검해줘" (끊어진 링크, 목차에 빠진 노트를 찾아 준다)
 - 새 직원 파일을 만들 때 클로드 코드가 허락을 묻는다. 채용 결재라고 생각하고 허락하면 된다.
 - (Codex) 현황판은 my-ai-office 훅을 허락해야 움직인다고 알려 준다. 앱에서는 입력창의 Review hooks, CLI에서는 `/hooks` 다.
