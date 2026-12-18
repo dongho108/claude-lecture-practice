@@ -72,6 +72,17 @@
   footer .ln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   footer .tm{color:#6f6788;margin-right:8px} footer .nmx{margin-right:6px}
 
+  /* 스킬 직원, 오늘 바뀐 노트, 강의용 보기 */
+  .mode.lec{background:#2b2540;color:var(--ink)}
+  .note{display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;align-items:baseline;padding:4px 6px;font-size:12px}
+  .note b{font-weight:normal;font-size:11px;padding:0 5px;border:2px solid #000}
+  .note b.new{background:#123b26;color:var(--green)} .note b.mod{background:#10304a;color:var(--blue)}
+  .note span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .note small{color:var(--dim);font-size:11px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+  .skills{display:flex;flex-wrap:wrap;gap:4px;padding:2px 4px 6px}
+  .sk{font-size:11px;padding:1px 6px;border:2px solid #000;background:#2b2540;color:#cfc8e6;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sk:hover{border-color:var(--gold)} .sk.used{background:#10304a;color:var(--blue)} .sk.on{background:#123b26;color:var(--green)}
+  .brainOnly{display:none} body.brain .brainOnly{display:block} body.brain.noStaff .staffOnly{display:none}
+
   #briefing{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,86%);background:#fff8e8;color:#2a2238;
     border:4px solid #000;box-shadow:0 0 0 4px var(--gold),0 14px 0 #0008;padding:18px 20px 14px;display:none;animation:pop .35s steps(4)}
   #briefing h3{margin:0 0 10px;font-size:16px}
@@ -94,11 +105,14 @@
     <div><h1 id="coName">나만의 AI 오피스</h1><small id="tagline">클로드 코드 직원들이 지금 하는 일을 실시간으로 보여줍니다</small></div>
   </div>
   <div id="mode" class="mode wait">연결 기다리는 중</div>
+  <div id="lecBadge" class="mode lec" style="display:none">강의용 보기</div>
   <div class="stats">
-    <div class="stat"><b id="stStaff">0</b><span>직원</span></div>
+    <div class="stat staffOnly"><b id="stStaff">0</b><span>직원</span></div>
+    <div class="stat brainOnly"><b id="stSkill">0</b><span>스킬 직원</span></div>
     <div class="stat work"><b id="stWork">0</b><span>일하는 중</span></div>
-    <div class="stat done"><b id="stDone">0</b><span>완료</span></div>
+    <div class="stat done staffOnly"><b id="stDone">0</b><span>완료</span></div>
     <div class="stat tool"><b id="stTool">0</b><span>도구 사용</span></div>
+    <div class="stat brainOnly"><b id="stNote">0</b><span>오늘 노트</span></div>
   </div>
   <div class="clock" id="clock">00:00</div>
   <button id="btnDemo">데모 보기</button>
@@ -112,7 +126,7 @@
     <div id="hint">
       <b>아직 출근 기록이 없어요.</b><br>
       <span id="hintHow">오피스를 연 폴더에서 클로드 코드를 켜고 말로 시켜 보세요.</span> 예: <b>블로그 만드는 프로젝트 시작할래</b><br>
-      부서와 직원이 생기고, 직원이 일을 시작하면 이 화면이 저절로 움직입니다.<br>
+      부서 방이 생기고, 스킬 직원이 일을 시작하면 이 화면이 저절로 움직입니다.<br>
       <small>이 파일은 office 폴더 안에 그대로 두어야 출근 기록을 읽을 수 있어요.</small>
       <div class="row"><button id="btnDemo2">데모 먼저 보기</button></div>
     </div>
@@ -144,11 +158,11 @@ const WORDS = {
   claude:{bossName:BOSS.name, bossRole:BOSS.role,
     tagline:document.getElementById("tagline").textContent, hintHow:document.getElementById("hintHow").textContent,
     waiting:"클로드 코드 창에서 허락을 기다려요",
-    empty:"아직 부서가 없어요. 클로드 코드에 새 주제를 말로 시키면 부서와 직원이 생겨요. 예: 블로그 만드는 프로젝트 시작할래"},
+    empty:"아직 부서가 없어요. 클로드 코드에 새 주제를 말로 시키면 부서 방이 생기고, 스킬 직원이 거기서 일해요. 예: 블로그 만드는 프로젝트 시작할래"},
   codex:{bossName:"팀장", bossRole:"",
     tagline:"AI 직원들이 지금 하는 일을 실시간으로 보여줍니다", hintHow:"오피스를 연 폴더에서 팀장에게 말로 시켜 보세요.",
     waiting:"작업 창에서 허락을 기다려요",
-    empty:"아직 부서가 없어요. 팀장에게 새 주제를 말로 시키면 부서와 직원이 생겨요. 예: 블로그 만드는 프로젝트 시작할래"},
+    empty:"아직 부서가 없어요. 팀장에게 새 주제를 말로 시키면 부서 방이 생기고, 스킬 직원이 거기서 일해요. 예: 블로그 만드는 프로젝트 시작할래"},
 };
 let words = WORDS.claude;
 function setApp(app){
@@ -223,29 +237,57 @@ const DEPT_FLOORS = [["#4c5d7a","#52647f"],["#3f6b62","#447168"],["#5b4a7a","#61
    돌려주는 rooms 의 i 가 -1 이면 "다음 부서 자리". */
 function planRooms(depts, C){
   const cols = Math.max(TOP_COLS, ROOM_STEP*C+GRID_X0);
-  const slots = depts.map((d,i)=>({i, h:Math.max(1,Math.ceil(d.ids.length/4))*3})).concat([{i:-1,h:3}]);
+  const slots = [];
+  // 직원이 없는 프로젝트(mini)는 방 하나 자리에 두 개씩 들어간다.
+  // 방이 네 개까지면 프로젝트 방도 넓게 쓴다.
+  const roomy = depts.length<=4;
+  depts.forEach((d,i)=>{ const last = slots[slots.length-1];
+    if (!d.mini || roomy) slots.push({i, h:Math.max(1,Math.ceil(d.ids.length/4))*3});
+    else if (last && last.mini && last.j==null) last.j = i;
+    else slots.push({i, mini:true, h:3}); });
+  // 다음 부서 자리. 회사를 차리지 않고 현황판만 붙인 위키에서는 뺀다.
+  if (!(BV && !BV.company)) slots.push({i:-1,h:3});
+  const put = (sl,x0,y0,y1,dy,up)=>{
+    const one = (i,xa,xb)=>rooms.push({i, x0:xa, y0, x1:xb, y1, door:[xb,dy], up});
+    if (!sl.mini) return one(sl.i, x0, x0+ROOM_W-1);
+    one(sl.i, x0, x0+5); if (sl.j!=null) one(sl.j, x0+7, x0+12); };
+  // 스킬 직원실과 책장이 들어가는 줄. 스킬이 있을 때만 생긴다.
+  const bh = bandRows(cols);
   // 서버실 오른쪽(맨 위 줄)에 놓을 수 있는 열. 높이 6칸(책상 두 줄)까지 들어간다.
   const shelf = []; for (let c=0;c<C;c++) if (GRID_X0+ROOM_STEP*c >= TOP_COLS) shelf.push(c);
   const rooms = [], rest = [];
   for (const sl of slots){
-    if (shelf.length && sl.h<=6){ const x0 = GRID_X0+ROOM_STEP*shelf.shift();
-      rooms.push({i:sl.i, x0, y0:7-sl.h, x1:x0+ROOM_W-1, y1:6, door:[x0+ROOM_W-1,7], up:true}); }
+    if (shelf.length && sl.h<=6) put(sl, GRID_X0+ROOM_STEP*shelf.shift(), 7-sl.h, 6, 7, true);
     else rest.push(sl);
   }
   const corridors = []; let y0 = GRID_Y0;
+  if (bh){ corridors.push(GRID_Y0+bh+1); y0 += bh+3; }
   for (let r=0; r*C<rest.length; r++){
     const row = rest.slice(r*C, r*C+C), h = Math.max(...row.map(sl=>sl.h));
     if (r>0) corridors.push(y0-2);
-    row.forEach((sl,c)=>{ const x0 = GRID_X0+ROOM_STEP*c;
-      rooms.push({i:sl.i, x0, y0, x1:x0+ROOM_W-1, y1:y0+sl.h-1, door:[x0+ROOM_W-1,y0-1], up:false}); });
+    row.forEach((sl,c)=>put(sl, GRID_X0+ROOM_STEP*c, y0, y0+sl.h-1, y0-1, false));
     y0 += h+3; // 방 아래 벽, 복도, 다음 방 위 벽
   }
-  return {cols, rows: rest.length ? y0-2 : GRID_Y0, rooms, corridors};
+  return {cols, rows: rest.length ? y0-2 : GRID_Y0 + (bh ? bh+3 : 0), rooms, corridors, bh};
+}
+/* 스킬 직원실. 이름이 보이는 직원은 앞줄에 널찍하게, 나머지는 뒷줄에 빽빽하게 앉는다.
+   SEATS 는 applyCompany 가 정하는 인원: {named: 이름표를 다는 사람 수, crowd: 나머지, total} */
+let SEATS = {named:0, crowd:0, total:0}, BAND = null;
+const BAND_X = 14, NAMED_W = 58, NAMED_H = 25, CROWD_W = 13, CROWD_H = 12;
+function seatRows(cols){
+  const w = (cols-2-BAND_X+1)*T - 8, per = n=>Math.max(1,Math.floor(w/n));
+  const pn = per(NAMED_W), pc = per(CROWD_W);
+  return {w, pn, pc, rn:Math.ceil(SEATS.named/pn), rc:Math.ceil(SEATS.crowd/pc)};
+}
+function bandRows(cols){
+  if (!SEATS.total) return 0;
+  const r = seatRows(cols);
+  return Math.max(3, Math.ceil((r.rn*NAMED_H + r.rc*CROWD_H + (r.rc?10:0) + 2)/T));
 }
 // 창(가로 aw, 세로 ah, CSS 픽셀)에 넣었을 때 가장 크게 보이는 격자 열 수를 고른다. 비슷하면 열이 적은 쪽.
 function pickCols(depts, aw, ah){
   let best = 2, bestS = 0;
-  for (let C=2; C<=Math.max(2, depts.length+1); C++){
+  for (let C=2; C<=Math.min(12, Math.max(2, depts.length+1)); C++){
     const p = planRooms(depts, C), s = Math.min(aw/(p.cols*T), ah/(p.rows*T));
     if (s > bestS*1.005){ best = C; bestS = s; }
   }
@@ -280,9 +322,21 @@ function layout(depts, C){
     }
     const d = depts[r.i], key = "d"+r.i;
     ROOMS[key] = {x0,y0,x1,y1,name:d.name,floor:DEPT_FLOORS[r.i%DEPT_FLOORS.length]};
+    if (d.mini){ DECOR.push({k:"table2",x:x0+1,y:y0,w:2},{k:"cabinet",x:x0+4,y:y0});
+      if (x1-x0>6) DECOR.push({k:"table2",x:x0+6,y:y0,w:2},{k:"shelf",x:x0+9,y:y0},{k:"plant",x:x0+12,y:r.up?y0:y1}); DEPT_ROOMS.push({key,name:d.name,x0,y0,x1,y1,count:0,mini:true}); continue; }
     d.ids.forEach((id,j)=>{ DESKS[id] = {x:x0+1+3*(j%4), y:y0+3*Math.floor(j/4)}; });
     DECOR.push({k:"plant",x:x1,y:r.up ? y0 : y1}); // 문 반대쪽 구석
     DEPT_ROOMS.push({key,name:d.name,x0,y0,x1,y1,count:d.ids.length});
+  }
+
+  BAND = null;
+  if (plan.bh){
+    const y0 = GRID_Y0, y1 = GRID_Y0+plan.bh-1, x1 = COLS-2;
+    ROOMS.K = {x0:GRID_X0,y0,x1:BAND_X-2,y1,name:"책장",floor:["#5e4632","#57402d"]};
+    ROOMS.S = {x0:BAND_X,y0,x1,y1,name:"스킬 직원실",floor:["#394a52","#3d4f58"]};
+    DOORS.push([BAND_X-2,y0-1],[x1,y0-1],[x1,y1+1],[GRID_X0,y1+1]);
+    BAND = {x0:BAND_X, y0, x1, y1};
+    SHELVES.forEach((s,i)=>{ s.x = GRID_X0+3*i; s.y = y0; DECOR.push({k:"book",x:s.x,y:y0,w:2,shelf:s}); });
   }
 
   // 복도 오른쪽 끝 화분. 바로 위에 방 문이 있으면 한 칸 옆으로 비킨다.
@@ -291,6 +345,7 @@ function layout(depts, C){
   for (const [k,r] of Object.entries(ROOMS)) for (let y=r.y0;y<=r.y1;y++) for (let x=r.x0;x<=r.x1;x++) grid[y][x]=k;
   // 격자 줄 사이 복도와, 그 복도들을 잇는 맨 왼쪽 세로 복도
   for (const y of plan.corridors) for (let x=1;x<=COLS-2;x++) grid[y][x]=".";
+  SPOTS = {};
   if (plan.corridors.length) for (let y=10;y<=Math.max(...plan.corridors);y++){ grid[y][1]="."; grid[y][2]="."; }
   for (const [x,y] of DOORS) grid[y][x]="D";
   blocked = Array.from({length:ROWS},()=>Array(COLS).fill(false));
@@ -300,6 +355,20 @@ function layout(depts, C){
   LOUNGE_SPOTS = [];
   for (let y=ROOMS.L.y0;y<=ROOMS.L.y1;y++) for (let x=ROOMS.L.x0;x<=ROOMS.L.x1;x++) if(!blocked[y][x]) LOUNGE_SPOTS.push([x,y]);
 }
+
+// 방 안에서 서서 일할 자리(도면 칸). 처음 물을 때 한 번 계산한다.
+let SPOTS = {};
+function roomSpots(key){
+  if (SPOTS[key]) return SPOTS[key];
+  const r = ROOMS[key], out = [];
+  if (key==="B") return SPOTS[key] = BOSS_VISIT.concat([[2,5],[8,5]]);
+  for (let y=r.y1;y>=r.y0;y--) for (let x=r.x0;x<=r.x1;x++)
+    if (!blocked[y][x] && !Object.values(DESKS).some(d=>d.y+1===y && x>=d.x && x<d.x+(d.w||2))) out.push([x,y]);
+  // 이름표가 겹치지 않게 한 칸씩 띄운 자리부터 쓴다.
+  return SPOTS[key] = out.filter((p,i)=>(p[0]-r.x0)%3===1).concat(out.filter(p=>(p[0]-r.x0)%3!==1));
+}
+/* 책장: 지침과 노트. 파일이 수백 개라 직원으로 만들지 않고, 클로드가 펼쳐 볼 때 책장에 불이 켜진다. */
+const SHELVES = [{id:"rule",name:"규칙",until:0},{id:"guide",name:"안내서",until:0},{id:"note",name:"노트",until:0}];
 
 function bfs(sx,sy,tx,ty){
   if (sx===tx&&sy===ty) return [];
@@ -371,6 +440,7 @@ function sprite(look, dir, frame, key){
   const g = c.getContext("2d");
   const pal = {H:look.hair,S:look.skin,E:"#1b1424",B:look.shirt,P:look.pants,K:"#1a1420",G:"#111",T:look.tie||look.shirt,C:look.cap||look.hair};
   const rows = buildRows(dir, frame, look);
+  if (look.flat) pal.E=pal.S;
   if (look.style==="bun"){ g.fillStyle=look.hair; g.fillRect(5,0,2,1); }
   rows.forEach((row,r)=>row.forEach((ch,cx)=>{ if(ch!=="."){ g.fillStyle=pal[ch]; g.fillRect(cx,r+1,1,1); } }));
   // 테두리 살짝 (외곽선)
@@ -527,14 +597,23 @@ function drawBackground(){
    위쪽 줄 방(팀장실, 라운지, 서버실)은 창문 사이 빈 벽에 건다(tagX: 팻말 가운데 x). */
 function drawRoomTags(g){
   for (const [key,r] of Object.entries(ROOMS)){ if(!r.name) continue;
-    const room = DEPT_ROOMS.find(d=>d.key===key), label = room ? r.name+" "+room.count+"명" : r.name;
+    const room = DEPT_ROOMS.find(d=>d.key===key), label = room && !room.mini ? r.name+" "+room.count+"명" : key==="S" ? r.name+" "+SEATS.total+"명" : r.name;
     const wallTop = (r.y0-1)*T, h = 14*useFont(g,7);
     const top = Math.round((wallTop+10.5)*K - h/2);
     // 부서 방은 위쪽 벽 오른쪽 끝에 문이 있어서, 팻말이 문을 덮지 않게 폭을 줄인다.
     const opts = {bg:"#1b1626", frame:"#000", maxW:(r.x1-r.x0-(room?1:0))*T*K - (room?4*K:0)};
+    if (room && room.mini) opts.maxW = (r.x1-r.x0)*T*K;
     if (r.tagX!=null) tag(g, label, r.tagX*K, top, 7, "#f3ecdc", opts);
     else tag(g, label, (r.x0*T+4)*K, top, 7, "#ffd166", Object.assign(opts,{left:true}));
   }
+}
+// 책장 하나(가로 2칸). on 이면 위쪽 등이 켜지고 책 색이 밝아진다.
+function drawShelf(g,s,on){
+  const X=s.x*T, Y=s.y*T-4, w=2*T, h=T+4;
+  px(g,on?"#8a5a30":"#4a3322",X,Y,w,h); px(g,on?"#3a2412":"#241810",X+2,Y+2,w-4,h-4);
+  const cs = on ? ["#ff6b5e","#5c93ff","#ffd166","#37d197","#ff9fb0","#f6f1e6"] : ["#6b3b38","#33415f","#6b5b36","#2c5646","#5f4650","#6a665f"];
+  for (let r=0;r<2;r++){ for (let i=0;i<9;i++){ const bh=5+((i*5+r*3+s.id.length)%3); px(g,cs[(i*7+r*2+s.id.length)%6],X+3+i*3,Y+9+r*8-bh,2,bh); } px(g,on?"#8a5a30":"#4a3322",X+1,Y+9+r*8,w-2,2); }
+  px(g,on?"#fff3b0":"#3d3558",X+w/2-5,Y-3,10,2); // 등
 }
 function drawDecor(g,d){
   const X=d.x*T, Y=d.y*T, w=(d.w||1)*T, h=(d.h||1)*T;
@@ -554,6 +633,9 @@ function drawDecor(g,d){
     case "pingpong": px(g,"#1e7a4a",X,Y+2,w,h-6); px(g,"#fff",X,Y+2,w,1); px(g,"#fff",X+w/2,Y+2,1,h-6); px(g,"#ddd",X,Y+h/2-2,w,1);
       px(g,"#333",X+2,Y+h-4,2,4); px(g,"#333",X+w-4,Y+h-4,2,4); break;
     case "rack": px(g,"#14161d",X+1,Y,14,16); px(g,"#2b3040",X+2,Y+1,12,14); for(let i=0;i<4;i++) px(g,"#0b0c10",X+3,Y+2+i*3,10,2); break;
+    case "table2": px(g,"#00000044",X+2,Y+13,w-2,3); px(g,"#5a4636",X+1,Y+5,w-2,9); px(g,"#7a6048",X+1,Y+5,w-2,3); px(g,"#f6f1e6",X+6,Y+3,6,4); px(g,"#d9d4cc",X+16,Y+4,7,3); px(g,"#5cb8ff",X+25,Y+2,3,4); break;
+    case "cabinet": px(g,"#6f7788",X+2,Y+1,12,14); px(g,"#8d96a8",X+2,Y+1,12,2); for(let i=0;i<3;i++){ px(g,"#4d5464",X+3,Y+4+i*4,10,3); px(g,"#cfd6e4",X+7,Y+5+i*4,2,1); } break;
+    case "book": drawShelf(g,d.shelf,false); break;
     case "table": px(g,"#5a4636",X,Y+3,w,10); px(g,"#6e5845",X,Y+3,w,2); for(let i=0;i<3;i++) px(g,"#f6f1e6",X+6+i*15,Y+6,5,3); break;
   }
 }
@@ -649,6 +731,7 @@ function cut(s,n){ s=String(s||"").replace(/\s+/g," ").trim(); return s.length>n
 const isSpawn = name => /spawn_agent$/.test(String(name||""));
 function toolLabel(name, inp){
   inp = inp||{};
+  if (LEC) return safeLabel(name, inp);
   switch(name){
     case "WebSearch": return "검색: "+cut(inp.query,40);
     case "WebFetch": return "읽는 중: "+host(inp.url);
@@ -672,10 +755,10 @@ function log(a, text, color){
   const d=new Date(), tm=d.toTimeString().slice(0,8);
   const el=document.createElement("div"); el.className="ln";
   el.innerHTML=`<span class="tm"></span><span class="nmx"></span><span class="tx"></span>`;
-  el.children[0].textContent=tm; el.children[1].textContent=a.name; el.children[1].style.color=a.look.shirt==="#f6f1e6"?"#ddd":a.look.shirt;
+  el.children[0].textContent=tm; el.children[1].textContent=a.name||"스킬 직원"; el.children[1].style.color=a.look.shirt==="#f6f1e6"?"#ddd":a.look.shirt;
   el.children[2].textContent=text; if(color) el.children[2].style.color=color;
   logEl.prepend(el); while(logEl.children.length>80) logEl.lastChild.remove();
-  ticker.push(a.name+" "+text); if (ticker.length>12) ticker.shift();
+  ticker.push((a.name||"스킬 직원")+" "+text); if (ticker.length>12) ticker.shift();
 }
 
 function handle(id, e, t){
@@ -685,8 +768,9 @@ function handle(id, e, t){
   if (id==="main"){
     if (ev==="SubagentStart"||ev==="SubagentStop") return; // 클로드 내부 도우미: 무시
     if (ev==="SessionStart"){ sessionStart=t; staff.forEach(s=>{s.state="idle";s.tools=0;s.say("커피 마시는 중");}); a.state="idle"; a.say("출근 완료"); log(a,"출근 완료. 오늘도 잘 부탁해요"); return; }
+    if (ev==="UserPromptSubmit" && /^\s*<task-notification>/.test(e.prompt||"")){ a.state="working"; a.say("직원 보고를 받는 중"); log(a,"직원 보고를 받았어요","#ffd166"); return; } // 사람이 친 말이 아니다
     if (ev==="UserPromptSubmit"){ staff.forEach(s=>{ if(s.state==="done"){s.state="idle";s.say("커피 마시는 중");} });
-      a.state="working"; a.say("지시 받음: "+cut(e.prompt,30)); log(a,"새 지시를 받았어요: "+cut(e.prompt,60),"#ffd166"); return; }
+      a.state="working"; a.say(LEC?"지시 받음":"지시 받음: "+cut(e.prompt,30)); log(a,LEC?"새 지시를 받았어요":"새 지시를 받았어요: "+cut(e.prompt,60),"#ffd166"); return; }
     if (ev==="PreToolUse"){
       a.state="working"; a.tools++; bumpTool(a);
       let inp=e.tool_input||{};
@@ -694,8 +778,8 @@ function handle(id, e, t){
       // message 가 암호문처럼 띄어쓰기 없이 길면 task_name 을 대신 쓴다.
       if (isSpawn(e.tool_name)) inp={subagent_type:inp.agent_type, description:/^\S{40,}$/.test(inp.message||"") ? inp.task_name : cut(inp.message,60)};
       if ((e.tool_name==="Agent"||e.tool_name==="Task"||isSpawn(e.tool_name)) && byId[inp.subagent_type]){
-        const s=byId[inp.subagent_type]; s.state="called"; s.lastEventAt=Date.now(); s.pending=inp.description||""; s.say("출근 중: "+cut(inp.description||"새 업무",24));
-        a.say("지시: "+s.name+"에게 "+cut(inp.description,20)); log(a, s.name+"에게 일을 맡겼어요: "+cut(inp.description,50));
+        const s=byId[inp.subagent_type]; s.state="called"; s.lastEventAt=Date.now(); const job=LEC?"":inp.description||""; s.pending=job; s.say("출근 중: "+cut(job||"새 업무",24));
+        a.say("지시: "+s.name+"에게 "+cut(job,20)); log(a, s.name+"에게 일을 맡겼어요"+(job?": "+cut(job,50):""));
       } else { a.say(toolLabel(e.tool_name,inp)); log(a,toolLabel(e.tool_name,inp)); }
       return;
     }
@@ -710,7 +794,7 @@ function handle(id, e, t){
   if (ev==="PermissionRequest"){ a.state="waiting"; a.say("허락 기다리는 중: "+toolLabel(e.tool_name,e.tool_input)); log(a,words.waiting,"#ffb347"); return; }
   if (ev==="PostToolUseFailure"){ a.state="error"; a.errorUntil=performance.now()+4000; a.say("실패: "+toolLabel(e.tool_name,e.tool_input)); fx.smoke(a.x,a.y-16); log(a,"도구가 실패했어요: "+toolLabel(e.tool_name,e.tool_input),"#ff5d6c"); return; }
   if (ev==="SubagentStop"){ a.state="done"; a.deliver=true; a.pending="";
-    const msg = String(e.last_assistant_message||"").trim(); a.lastMsg=msg;
+    const msg = LEC ? "" : String(e.last_assistant_message||"").trim(); a.lastMsg=msg;
     a.say("완료: "+cut(msg.split("\n")[0]||"업무 끝",34)); fx.confetti(a.x,a.y-12); fx.text(a.x,a.y-26,"완료!","#5cb8ff"); log(a,"일을 끝냈어요","#5cb8ff");
     if ((a.id==="secretary" || /브리핑/.test(a.role||"")) && msg) showBriefing(msg, a.name);
     return; }
@@ -721,7 +805,7 @@ function bumpTool(a){ toolTotal++; recentTools.push(performance.now()); fx.text(
    file:// 로 열어도 되도록 fetch 대신 script 태그를 쓴다. */
 const seen = {};
 function ingest(id, rec){
-  if (!rec || !rec.e) return;
+  if (!rec || !rec.e || !lecReady) return;
   const e=rec.e, sig=[rec.t,e.hook_event_name,e.tool_use_id||"",e.agent_id||"",(e.prompt||"").length].join("|");
   if (seen[id]===sig) return; const first = !(id in seen); seen[id]=sig;
   const nowS = Date.now()/1000;
@@ -736,15 +820,33 @@ function loadCompany(){
   s.src=`state/_company.js?_=${Date.now()}`;
   s.onload=()=>{ s.remove(); const c=window.__company; if(!c) return;
     setApp(c.app);
-    const sig=JSON.stringify([c.name,c.staff]); if (sig===liveSig) return;
-    const celebrate = liveSig!==null; liveSig=sig; liveCompany=c;
-    if (!demo) applyCompany(c,{celebrate}); };
+    liveCompany=c; refreshCompany(); };
   s.onerror=()=>s.remove();
   document.head.appendChild(s);
 }
+let hadBrain=false;
+// 명부나 스킬, 프로젝트 목록이 바뀌었을 때만 사무실을 다시 짠다.
+function refreshCompany(){
+  if (!lecReady || !liveCompany) return;
+  const sig=JSON.stringify([liveCompany.name,liveCompany.staff,LEC&&LEC.sig,brain&&[brain.skills,brain.rooms,brain.map]]);
+  if (sig===liveSig) return;
+  // 처음 불러온 것은 새로 생긴 것이 아니므로 축하하지 않는다.
+  const celebrate = liveSig!==null && !lecChanged && hadBrain===!!brain; liveSig=sig; lecChanged=false; hadBrain=!!brain;
+  if (!demo) applyCompany(liveCompany,{celebrate});
+}
+// state 폴더의 파일 하나를 script 태그로 읽는다.
+function loadJs(src, ok, fail){
+  const s=document.createElement("script"); s.src=src+"?_="+Date.now();
+  s.onload=()=>{ s.remove(); ok(); }; s.onerror=()=>{ s.remove(); if (fail) fail(); };
+  document.head.appendChild(s);
+}
+let pollN=0;
 function poll(){
-  if (demo) return;
+  if (!lecReady || pollN++%5===0) loadLecture();
+  if (demo || !lecReady) return;
   loadCompany();
+  loadJs("state/_brain.js", ()=>takeBrain(window.__brain));
+  actBuf=[]; loadJs("state/_act.js", takeActs);
   for (const id of Object.keys(byId)){
     const s=document.createElement("script");
     s.src=`state/${id}.js?_=${Date.now()}`;
@@ -752,6 +854,318 @@ function poll(){
     s.onerror=()=>s.remove();
     document.head.appendChild(s);
   }
+}
+
+/* =====================================================================
+   7-1. 스킬 직원과 책장
+   스킬 하나가 직원 한 명이다. 따로 적어 둔 명부는 없고, 출근기록기가 스킬 폴더를 훑어 만든 목록(state/_brain.js)을 그대로 쓴다.
+   스킬이 불리면 그 직원이 자리에서 일어나, 클로드가 파일을 읽고 쓰는 프로젝트 방으로 걸어간다.
+   누가 무엇을 하는지는 사건 줄(state/_act.js)에서 안다.
+   ===================================================================== */
+let brain=null, BV=null;              // 마지막으로 읽은 목록, 화면에 보일 것만 추린 목록
+let skillMap={}, skills=[], guests=[]; // 스킬 직원, 잠깐 온 서브에이전트
+const owner={};                        // 누가(main 또는 agent_id) 지금 어떤 스킬을 쓰는지
+const lastRoom={};                     // 누가 이번 일에서 마지막으로 들른 프로젝트. 스킬을 부르면 그 방으로 바로 간다
+const usedToday=new Map();             // 오늘 쓴 스킬 id -> 횟수
+let actBuf=[], actSeen=new Set(), actFirst=true, lastMainTool="";
+window.__act = x => actBuf.push(x);
+const SILHOUETTE = {hair:"#4a5560",skin:"#5a6570",shirt:"#46515c",pants:"#3a444e",style:"short",flat:true};
+
+class Skill extends Agent {
+  constructor(def){ super(Object.assign({look:lookFor(def.id)},def), false); this.kind="skill"; this.doing="자리에서 대기 중"; this.state="idle"; this.spot=null; this.seat=null; this.backAt=0; this.sure=false; }
+  goal(now){
+    if (this.state==="done" && now>this.backAt){ this.state="idle"; this.doing="자리로 돌아가는 중"; }
+    if (this.state!=="idle" && this.spot) return {tile:this.spot, px:null, key:"job"};
+    if (!this.seat) return {tile:this.tile(), px:null, key:"stay"};
+    return {tile:[Math.floor(this.seat[0]/T),Math.floor((this.seat[1]-3)/T)], px:this.seat, key:"sit"};
+  }
+  home(){ return this.state==="idle" && this.goalKey.startsWith("sit") && !this.path.length && !this.finalPx; }
+  seated(){ return false; }
+  update(dt,now){ super.update(dt*(this.state==="idle"||this.state==="done"?4:2.1),now); if (!this.moving) this.dir="down"; }
+}
+class Guest extends Skill { // 부를 때만 나오는 서브에이전트
+  constructor(id,name){ super({id,name,role:"도우미"}); this.kind="guest"; this.x=2*T+8; this.y=9*T+14; this.state="working"; this.leaving=false; }
+  goal(now){ if (this.leaving) return {tile:[1,9],px:null,key:"bye"}; return this.spot ? {tile:this.spot,px:null,key:"job"} : {tile:[12,4],px:null,key:"lounge"}; }
+  home(){ return false; }
+  gone(){ return this.leaving && this.goalKey.startsWith("bye") && !this.path.length; }
+}
+
+/* 강의용 보기. office/강의용-보기.js 가 있으면 거기 적힌 것만 이름이 보인다.
+   파일이 잘못 적혀 있으면 모두 가린다. 껐다 켜는 버튼은 일부러 두지 않았다(강의 중에 잘못 눌리지 않게). */
+let LEC=null, lecReady=false, lecChanged=false;
+const low = x => nfc(x).toLowerCase();
+function setLecture(c){
+  const list = k => (c && Array.isArray(c[k]) ? c[k] : []).map(low).filter(Boolean);
+  const on = !c || c["켜기"]!==false;
+  const next = !on ? null : {skills:list("보일스킬"), rooms:list("보일프로젝트"), folders:list("보일노트폴더").map(x=>x.replace(/^\/|\/$/g,"")), words:list("가릴단어"),
+    crowd: !(c && c["나머지스킬"]==="숨김"), plug: !(c && c["플러그인스킬"]==="숨김"), blankRooms: !!(c && c["나머지프로젝트"]==="이름없이"), bad: !c};
+  if (next) next.sig=JSON.stringify(next);
+  const changed = (LEC&&LEC.sig)!==(next&&next.sig);
+  LEC=next; lecReady=true;
+  if (changed){ lecChanged=true;
+    const b=document.getElementById("lecBadge"); b.style.display=LEC?"":"none"; b.textContent=LEC&&LEC.bad?"강의용 보기: 설정을 못 읽어 모두 가림":"강의용 보기";
+    document.getElementById("btnDemo").style.display=document.getElementById("btnDemo2").style.display=LEC?"none":"";
+    ticker.length=0; logEl.innerHTML=""; for (const a of [boss,...staff]) a.say(a.isBoss?"지시 기다리는 중":"커피 마시는 중");
+    takeBrain(brain,true); refreshCompany(); }
+}
+function loadLecture(){
+  window.__lecture=undefined;
+  loadJs("강의용-보기.js", ()=>setLecture(window.__lecture && typeof window.__lecture==="object" ? window.__lecture : null),
+    // 한 번 켜졌으면 파일이 사라져도 새로 고칠 때까지 켜 둔다.
+    ()=>{ if (!LEC) setLecture({"켜기":false}); });
+}
+const wordHit = x => LEC && LEC.words.some(w=>low(x).includes(w));
+const SAFE_FILES = ["claude.md","agents.md","index.md","log.md","회사규칙.md"];
+function roomVisible(n){ return !LEC || (LEC.rooms.includes(low(n)) && !wordHit(n)); }
+function skillVisible(id){ return !LEC || (LEC.skills.includes(low(id)) && !wordHit(id)); } // 플러그인 스킬은 "플러그인:스킬"로 적는다
+// 회사 폴더 기준 경로의 이름을 보여도 되는가
+function pathVisible(rel){
+  if (!LEC) return true;
+  if (rel==null || wordHit(rel)) return false;
+  const r=low(rel), m=/^projects\/([^\/]+)\//.exec(r);
+  if (m) return LEC.rooms.includes(m[1]);
+  if (!r.includes("/") || r.startsWith("office/")) return SAFE_FILES.includes(base(r));
+  return LEC.folders.some(f=>r.startsWith(f+"/"));
+}
+function safeLabel(name, inp){
+  const f=inp.file_path, rel=f?relPath(f):null, nm=rel!=null&&pathVisible(rel)?": "+base(rel):"";
+  switch(name){
+    case "WebSearch": return "검색하는 중"; case "WebFetch": return "웹페이지 읽는 중";
+    case "Read": return "파일 읽기"+nm; case "Write": return "작성"+nm; case "Edit": case "MultiEdit": return "수정"+nm;
+    case "Bash": return "명령 실행"; case "Glob": case "Grep": return "파일 찾는 중";
+    case "Skill": { const k=findSkill(inp.skill||inp.name||""); return k&&k.name ? "스킬 사용: "+k.name : "스킬 사용"; }
+    case "TodoWrite": case "TaskCreate": case "TaskUpdate": return "할 일 정리";
+    case "Agent": case "Task": return "직원에게 지시";
+  }
+  return isSpawn(name) ? "직원에게 지시" : /wait_agent$/.test(name) ? "직원을 기다리는 중" : name==="apply_patch" ? "파일 수정" : String(name).startsWith("mcp__") ? "커넥터 쓰는 중" : "도구 쓰는 중";
+}
+
+// 경로를 회사 폴더 기준으로 바꾼다. 폴더 밖이면 null. 윈도우 경로(C:\, /c/)도 맞춘다.
+const slash = p => { p=nfc(p).replace(/\\/g,"/").replace(/\/+/g,"/"); const m=/^\/?([a-zA-Z])(:?)\/(.*)$/.exec(p); return m && (m[2] || /^\/[a-zA-Z]\//.test(p)) ? m[1].toLowerCase()+":/"+m[3] : p; };
+const ROOT2 = (()=>{ try{ return slash(decodeURIComponent(location.pathname)).replace(/\/office\/[^\/]*$/,""); }catch(e){ return ""; } })();
+function relPath(p, cwd){
+  if (!p) return null;
+  p=slash(p); const roots=[brain&&slash(brain.root), ROOT2].filter(r=>r&&r!=="."&&r!=="/");
+  if (!/^(\/|[a-z]:\/)/.test(p)){ p=p.replace(/^\.\//,""); const c=cwd?relPath(cwd):""; return c==null ? null : c ? c+"/"+p : p; }
+  for (const r0 of roots) for (const r of [r0, "/private"+r0, r0.replace(/^\/private/,"")]){ if (p===r) return ""; if (low(p).startsWith(low(r)+"/")) return p.slice(r.length+1); }
+  return null;
+}
+/* 사건 하나가 사무실 어디의 일인지 정한다. {room, shelf, title} 또는 null */
+function placeOf(ev){
+  let rel=null;
+  if (ev.f) rel=relPath(ev.f,ev.cwd);
+  else if (ev.p) { rel=relPath(ev.p,ev.cwd); if (rel!=null) rel+="/"; }
+  else if (ev.cmd){ // 셸 명령이나 패치: 글 안에서 프로젝트 폴더나 노트 이름을 찾는다
+    const c=slash(ev.cmd), hit=(brain&&brain.rooms||[]).filter(r=>c.includes("projects/"+nfc(r))).sort((a,b)=>b.length-a.length)[0];
+    const pm=/\*\*\* (?:Add|Update|Delete) File: ([^\n\\]+)/.exec(String(ev.cmd));
+    if (pm) rel=relPath(pm[1].trim(),ev.cwd);
+    else if (hit) rel="projects/"+nfc(hit)+"/";
+    else { const m=/(?:^|[\s"'=\/])((?:raw|common-context|ideas|daily|todo|writing)\/[^\s"';|&>]*)/.exec(c) || /(?:^|[\s"'\/])((?:index|log|CLAUDE)\.md)/.exec(c); if (m) rel=m[1]; else { const cw=relPath(ev.cwd); rel=cw?cw+"/":null; } }
+  }
+  if (rel==null || rel==="/" || rel==="") return null;
+  const file=base(rel), m=/^projects\/([^\/]+)\/(.*)$/.exec(rel), show=pathVisible(rel);
+  if (m) return {room:nfc(m[1]), shelf:/^(agents|claude)\.md$/i.test(m[2])?"guide":null, title:show?file:""};
+  if (/^(\.claude|\.agents|office)\//.test(rel) || /^(claude|agents|index|log)\.md$/i.test(rel)) return {room:null, shelf:"rule", title:show?file:""};
+  return {room:null, shelf:"note", title:show?file:""};
+}
+const roomByName = n => { n=BV&&BV.alias[nfc(n)]||nfc(n); return DEPT_ROOMS.find(r=>r.name===n); };
+
+function findSkill(name){
+  name=low(name).replace(/^[\/$]/,""); if (!name) return null;
+  const all=Object.values(skillMap);
+  return all.find(k=>low(k.id)===name) || all.find(k=>low(k.alias)===name) || all.find(k=>low(k.id).split(":").pop()===name) || null;
+}
+// 서 있을 빈자리를 고른다.
+function pickSpot(key, me){
+  const all=roomSpots(key), busy=new Set([...skills,...guests].filter(a=>a!==me&&a.spot).map(a=>a.spot.join()));
+  return all.find(p=>!busy.has(p.join())) || all[hashStr(me.id)%all.length];
+}
+function sendTo(a, key){ if (a.roomKey===key && a.spot) return; a.roomKey=key; a.spot=pickSpot(key,a); }
+function callSkill(who, k, quiet, roomKey){
+  if (owner[who]===k) return; release(who, quiet);
+  owner[who]=k; usedToday.set(k.id,(usedToday.get(k.id)||0)+1);
+  if (k.state==="idle"){ k.state="working"; }
+  const lr=!roomKey&&lastRoom[who]?roomByName(lastRoom[who]):null;
+  k.state="working"; k.tools++; k.lastEventAt=Date.now(); sendTo(k, roomKey||(lr&&lr.key)||"B");
+  if (k.global) k.shown=true;
+  if (!quiet){ k.say("불려 나왔어요"); fx.text(k.x,k.y-22,"호출!","#5be08c"); log(k,"불려 나왔어요","#5be08c"); }
+  panelDirty=true;
+}
+function release(who, quiet){
+  const k=owner[who]; if (!k) return; delete owner[who];
+  if (Object.values(owner).includes(k)) return;
+  k.state = quiet?"idle":"done"; k.backAt=performance.now()+2500; k.roomKey=null; k.spot = quiet?null:k.spot;
+  if (!quiet){ k.say("일을 마쳤어요"); log(k,"일을 마치고 자리로 돌아가요","#5cb8ff"); }
+  panelDirty=true;
+}
+function dropGuests(test){ for (const g of guests) if (!g.leaving && test(g)){ g.leaving=true; g.say("다 했어요"); } }
+
+function takeActs(){
+  const list=actBuf.filter(x=>x&&x.n); actBuf=[];
+  if (!list.length || !brain) return;
+  const now=Date.now()/1000, quiet=actFirst, midnight=new Date().setHours(0,0,0,0)/1000, next=new Set();
+  for (const ev of list){
+    next.add(ev.n); if (actSeen.has(ev.n)) continue;
+    if (quiet && now-ev.t>600){ // 켜기 전의 옛 사건은 오늘 쓴 스킬만 센다
+      if (ev.t>=midnight && ev.tool==="Skill"){ const k=findSkill(ev.skill); if (k) usedToday.set(k.id,(usedToday.get(k.id)||0)+1); } continue; }
+    onAct(ev, quiet);
+  }
+  actSeen=next; actFirst=false; panelDirty=true;
+}
+function onAct(ev, quiet){
+  const isSub=!!ev.a||/^Subagent/.test(ev.ev), who=ev.a||(isSub&&ev.w)||"main", sub=isSub&&ev.w&&ev.w!=="main"&&byId[ev.w]||null;
+  switch(ev.ev){
+    case "SessionStart": lightShelf("rule", !LEC||!wordHit("CLAUDE.md")?"CLAUDE.md":"", quiet); return;
+    case "UserPromptSubmit": {
+      release("main",quiet);
+      if (!/^\s*<task-notification>/.test(ev.q||"")) delete lastRoom.main; // 새 지시면 새 일이다
+      const q=String(ev.q||""), m=/^\s*\/([^\s\/]+)/.exec(q); // 사용자가 /이름 으로 부르면 Skill 사건 없이 이 글로만 온다
+      let k=m&&findSkill(m[1]);
+      if (!k) for (const d of q.matchAll(/\$([\w:.-]+)/g)) if (k=findSkill(d[1])) break; // Codex 는 $이름
+      if (k) callSkill("main",k,quiet); return; }
+    case "Stop": if (ev.bg){ release("main",quiet); return; }
+      for (const w of Object.keys(owner)) release(w,quiet); dropGuests(()=>true); if (quiet) guests=[]; return;
+    case "SubagentStart": {
+      if (sub){ // 직원 파일에 미리 얹은 스킬은 사건이 오지 않으므로, 명부에 적힌 대로 같이 부른다
+        const r=roomByName(sub.dept); (sub.skills||"").split(",").map(findSkill).filter(Boolean).forEach((k,i)=>callSkill(who+(i?"#"+i:""),k,quiet,r&&r.key)); return; }
+      if (lastMainTool==="Skill" && owner.main){ owner[who]=owner.main; return; } // 스킬이 스스로 나뉘어 도는 경우(context: fork)
+      if (!who || who==="main" || guests.some(g=>g.id===who) || guests.length>=12) return;
+      const g=new Guest(who, LEC?"도우미":(ev.w||"도우미")); g.lastEventAt=Date.now(); guests.push(g); if (owner.main && owner.main.roomKey) sendTo(g,owner.main.roomKey);
+      if (!quiet){ g.say("도우러 왔어요"); log(g,"도우러 왔어요","#5be08c"); } return; }
+    case "SubagentStop": delete lastRoom[who]; for (const w of Object.keys(owner)) if (w===who||w.startsWith(who+"#")) release(w,quiet); dropGuests(g=>g.id===who); return;
+    case "PreToolUse": break;
+    default: return;
+  }
+  if (who==="main") lastMainTool=ev.tool;
+  const home = sub ? roomByName(sub.dept) : null;
+  if (ev.tool==="Skill"){
+    let k=findSkill(ev.skill);
+    if (!k && ev.skill){ k=addSkill({id:nfc(ev.skill),g:1}); if (!k) return; }
+    if (k) callSkill(who,k,quiet,home&&home.key); return; }
+  // 스킬 안내문을 직접 펼쳐 읽는 것도 그 스킬을 쓰는 것으로 본다. Codex 는 늘 이렇게 쓴다.
+  const src=slash(ev.tool==="Read"?ev.f||"":/Bash|shell|exec/i.test(ev.tool||"")?ev.cmd||"":""), names=[...new Set([...src.matchAll(/\/([^\/\s"'*]+)\/SKILL\.md/g)].map(m=>m[1]))];
+  if (names.length===1){ const k=findSkill(names[0]); if (k && !/>\s*\S*SKILL\.md|\b(cp|mv|rm|mkdir|tee)\b/.test(src)){ callSkill(who,k,quiet,home&&home.key); return; } }
+  const pl=placeOf(ev), a=owner[who]||guests.find(g=>g.id===who);
+  if (pl && pl.shelf) lightShelf(pl.shelf,pl.title,quiet);
+  const r=pl&&pl.room?roomByName(pl.room):null;
+  if (pl&&pl.room) lastRoom[who]=pl.room;
+  if (r){ lit[r.key]={until:performance.now()+45000}; if (!quiet && !a) ping(r,pl.title); }
+  if (!a) return;
+  const key = r ? r.key : pl && pl.shelf && !pl.room ? "K" : null, before=a.roomKey;
+  a.lastEventAt=Date.now(); if (a!==owner[who]||a.state!=="idle") a.state="working";
+  if (key && (!home || key!==home.key)) sendTo(a,key); else if (!a.spot) sendTo(a,home?home.key:"B");
+  if (!quiet){ a.say(toolLabel(ev.tool,{file_path:ev.f,command:ev.cmd,description:ev.d,subagent_type:ev.sub,query:ev.s,url:ev.u}));
+    if (key && before!==key) log(a, r ? r.name+" 방으로 갔어요" : "책장으로 갔어요"); }
+}
+const lit={};                         // 방 key -> 언제까지 불을 켜 둘지
+function lightShelf(id,title,quiet){ const s=SHELVES.find(x=>x.id===id); if (!s||quiet) return; s.until=performance.now()+9000; s.title=title; }
+function ping(r,title){ const cx=(r.x0+r.x1+1)/2*T; if (title) fx.text(cx,(r.y0+1.6)*T,title,"#ffd166"); }
+
+/* 목록(state/_brain.js)을 받는다. 강의용 보기에서는 여기서 이름을 지운 뒤에만 화면 쪽으로 넘긴다. */
+let notes=[], noteHidden=0, noteSig=null, panelDirty=true;
+function takeBrain(b, force){
+  if (!b || !lecReady) return;
+  const isNew = brain!==b && (!brain || brain.t!==b.t || brain.n!==b.n); if (!isNew && !force) return;
+  brain=b; refreshCompany();
+  const all=(b.notes||[]).map(([p,n])=>({p:nfc(p),n})).filter(x=>!/^(index|log|claude|agents)\.md$/i.test(x.p)), vis=all.filter(x=>pathVisible(x.p));
+  noteHidden=all.length-vis.length; notes=vis; panelDirty=true;
+  const sig=vis.map(x=>x.p).join("\n"), old=noteSig; noteSig=sig;
+  if (old!=null && !demo && !force) for (const x of vis) if (x.n && !old.split("\n").includes(x.p)){
+    const m=/^projects\/([^\/]+)\//.exec(x.p), r=m&&roomByName(m[1]), s=SHELVES[2];
+    const c=r?[(r.x0+r.x1+1)/2*T,(r.y0+1)*T]:BAND?[(s.x+1)*T,(s.y+1)*T]:null;
+    if (c){ fx.text(c[0],c[1],"새 노트!","#5be08c"); log(boss,"새 노트가 생겼어요: "+base(x.p).replace(/\.md$/,""),"#5be08c"); } }
+}
+// 화면에 보일 방과 스킬 목록을 만든다.
+function brainView(staffDepts){
+  if (demo || !brain) return null;
+  const alias={}, proj=(brain.rooms||[]).map(nfc);
+  for (const [d,f] of brain.map||[]) if (staffDepts.includes(nfc(d)) && proj.includes(nfc(f))) alias[nfc(f)]=nfc(d);
+  const rooms=proj.filter(n=>!staffDepts.includes(n) && !alias[n]), vis=rooms.filter(roomVisible);
+  if (LEC) vis.sort((a,b)=>LEC.rooms.indexOf(low(a))-LEC.rooms.indexOf(low(b)));
+  return {alias, company:!!brain.co, rooms:vis.map(n=>({name:n,ids:[],mini:true})).concat(LEC&&LEC.blankRooms ? rooms.filter(n=>!roomVisible(n)).map((n,i)=>({name:"비공개",ids:[],mini:true})) : [])};
+}
+function addSkill(x){
+  const id=nfc(x.id), show=skillVisible(id);
+  let k=skillMap[id];
+  if (!k){ k=new Skill({id}); k.fresh=true; skillMap[id]=k; if (x.g) { k.x=2*T+8; k.y=9*T+14; } }
+  k.alias=x.a||""; k.plugin=x.p||""; k.global=!!x.g; k.name=show?id.split(":").pop():""; k.look=show?lookFor(id):SILHOUETTE; k.sprKey=show?id:"~";
+  if (k.global && !skills.includes(k)) skills.push(k);
+  return k;
+}
+function buildSkills(celebrate){
+  const had=new Set(Object.keys(skillMap)), keep={}; skills=[];
+  const src=demo||!brain?[]:brain.skills||[];
+  for (const x of src){ const k=addSkill(x); keep[k.id]=k; k.shown=!x.g||k.shown; if (!x.g && !skills.includes(k)) skills.push(k); }
+  for (const id of Object.keys(skillMap)) if (!keep[id]){ if (skillMap[id].global && !demo) { skills.includes(skillMap[id])||skills.push(skillMap[id]); } else delete skillMap[id]; }
+  if (LEC) skills=skills.filter(k=>k.name || (LEC.crowd && (LEC.plug || !k.plugin)));
+  for (const w of Object.keys(owner)) if (!skillMap[owner[w].id]) delete owner[w];
+  const base_=skills.filter(k=>!k.global), named=base_.filter(k=>k.name);
+  SEATS = base_.length ? (named.length<=24 ? {named:named.length, crowd:base_.length-named.length} : {named:0, crowd:base_.length}) : {named:0,crowd:0};
+  SEATS.total=base_.length;
+  return celebrate && had.size ? base_.filter(k=>!had.has(k.id)) : [];
+}
+// 도면이 정해진 뒤 자리를 나눠 준다. 뒷줄(빽빽한 줄)부터 위에서 아래로.
+function seatSkills(hires){
+  crowdDirty=true; if (!BAND) return;
+  const r=seatRows(COLS), x0=BAND.x0*T+4, list=skills.filter(k=>!k.global), tight=SEATS.named?list.filter(k=>!k.name):list, wide=SEATS.named?list.filter(k=>k.name):[];
+  const bot=(BAND.y1+1)*T;
+  wide.forEach((k,i)=>{ const row=Math.floor(i/r.pn), inRow=Math.min(r.pn, wide.length-row*r.pn), step=r.w/inRow;
+    k.seat=[x0+step*(i%r.pn+.5), bot-9-(r.rn-1-row)*NAMED_H]; });
+  const top=bot-r.rn*NAMED_H-(r.rn?2:3);
+  tight.forEach((k,i)=>{ const row=Math.floor(i/r.pc); k.seat=[x0+(r.w/r.pc)*(i%r.pc+.5)+(row%2?2:-2), top-(r.rc-1-row)*CROWD_H]; });
+  for (const k of list){ const fresh=hires.includes(k);
+    if (fresh){ k.x=2*T+8; k.y=9*T+14; } else if (k.fresh || k.state==="idle"){ [k.x,k.y]=k.seat; }
+    k.fresh=false; k.goalKey=""; k.path=[]; k.finalPx=null;
+    if (k.state!=="idle" && k.roomKey){ const key=k.roomKey; k.roomKey=null; k.spot=null; if (ROOMS[key]) sendTo(k,key); else sendTo(k,"B"); } }
+  for (const k of skills.filter(k=>k.global)){ k.seat=[2*T+8,9*T+14]; k.goalKey=""; }
+}
+// 자리에 앉아 있는 스킬 직원은 움직이지 않으므로 한 장으로 미리 그려 둔다. 수가 많아도 느려지지 않는다.
+const crowdCv=document.createElement("canvas"); let crowdDirty=true, crowdSig="";
+function drawCrowd(g){
+  if (!BAND) return;
+  const sig=skills.map(k=>k.home()?1:0).join(""); if (sig!==crowdSig){ crowdSig=sig; crowdDirty=true; }
+  const X0=Math.round(BAND.x0*T*K), Y0=Math.round((BAND.y0-1)*T*K), w=Math.round((BAND.x1+1)*T*K)-X0, h=Math.round((BAND.y1+1)*T*K)-Y0;
+  if (crowdDirty){ crowdDirty=false; crowdCv.width=w; crowdCv.height=h; const c=crowdCv.getContext("2d"); c.imageSmoothingEnabled=false; c.translate(-X0,-Y0);
+    for (const k of skills.filter(k=>!k.global&&k.seat).sort((p,q)=>p.seat[1]-q.seat[1])){
+      const [x,y]=k.seat; px(c,"#00000055",Math.round(x-5),Math.round(y-1),10,2);
+      if (k.home()) blit(c, sprite(k.look,"down",0,k.sprKey), Math.round(x-6), Math.round(y-17)); } }
+  g.drawImage(crowdCv,X0,Y0);
+}
+// 방의 불, 책장의 불
+function drawLights(g, now){
+  for (const r of DEPT_ROOMS){ if (!r.mini) continue; const on=lit[r.key]&&lit[r.key].until>now;
+    if (!on) px(g,"#0d0b1459",r.x0*T,r.y0*T,(r.x1-r.x0+1)*T,(r.y1-r.y0+1)*T); }
+  if (!BAND) return;
+  for (const s of SHELVES){ const on=s.until>now; if (on) drawShelf(g,s,true);
+    tag(g, s.name, (s.x+1)*T*K, (s.y+1)*T*K+2, 6, on?"#ffd166":"#a89fbd", {bg:"#1b1626"}); }
+}
+function drawShelfTitles(g, now){ if (BAND) for (const s of SHELVES) if (s.until>now && s.title) { // 펼친 파일 이름은 책장 이름표 바로 아래에 붙인다
+  const y=(s.y+1)*T*K+2+16*useFont(g,6); tag(g, cut(s.title,26), Math.max((s.x+1)*T*K, g.measureText(cut(s.title,26)).width/2+4*K), y, 6, "#2a2238", {bg:"#fff3b0"}); } }
+function drawLaptop(g,a,now){ // 방에 가서 일하는 스킬 직원이 든 노트북
+  const X=Math.round(a.x-5), Y=Math.round(a.y-8); px(g,"#15121e",X,Y,10,6); px(g,Math.floor(now/300)%2?"#5be08c":"#9fe8c0",X+1,Y+1,8,4); px(g,"#8d96a8",X-1,Y+6,12,1); }
+
+/* 옆 패널: 오늘 바뀐 노트와 스킬 목록 */
+let panelEls=null;
+function brainPanel(){ // buildRoster 가 부른다
+  if (demo || !brain) { panelEls=null; return null; }
+  const mk=(t,c)=>{ const e=document.createElement(t); if(c) e.className=c; return e; };
+  const n=mk("div"), s=mk("div"); panelEls={n,s}; panelDirty=true; return panelEls;
+}
+function paintPanel(){
+  if (!panelEls || !panelDirty) return; panelDirty=false;
+  const {n,s}=panelEls, h=t=>{ const e=document.createElement("h2"); e.textContent=t; return e; };
+  n.replaceChildren(h("오늘 바뀐 노트 ("+notes.length+")"));
+  for (const x of notes.slice(0,8)){ const r=document.createElement("div"); r.className="note"; r.innerHTML="<b></b><span></span><small></small>";
+    const parts=x.p.split("/"), f0=parts.pop(), f=/^(agents|claude)\.md$/i.test(f0)?f0:f0.replace(/\.md$/i,""); r.children[0].className=x.n?"new":"mod"; r.children[0].textContent=x.n?"새로":"고침"; r.children[1].textContent=f; r.children[1].title=x.p; r.children[2].textContent=(parts[0]==="projects"?parts[1]:parts[parts.length-1])||""; n.appendChild(r); }
+  const more=Math.max(0,notes.length-8);
+  if (!notes.length || more || noteHidden){ const p=document.createElement("p"); p.className="empty"; p.style.margin="2px 6px 4px";
+    p.textContent=[notes.length?"":"이름을 보일 노트가 아직 없어요", more?"그 밖에 "+more+"개":"", noteHidden?"이름을 가린 노트 "+noteHidden+"개":""].filter(Boolean).join(", "); if (!notes.length&&!noteHidden) p.textContent="아직 없어요. 노트를 쓰거나 고치면 여기에 나와요"; n.appendChild(p); }
+  const list=skills.filter(k=>k.name&&(!k.global||usedToday.has(k.id))), rank=k=>k.state!=="idle"?0:usedToday.has(k.id)?1:2;
+  list.sort((a,b)=>rank(a)-rank(b)); const hid=skills.filter(k=>!k.name&&!k.global).length;
+  s.replaceChildren(h("스킬 직원 ("+skills.filter(k=>!k.global).length+")")); const box=document.createElement("div"); box.className="skills"; s.appendChild(box);
+  for (const k of list){ const e=document.createElement("span"); e.className="sk"+(k.state!=="idle"?" on":usedToday.has(k.id)?" used":""); e.textContent=k.name+(usedToday.get(k.id)?" "+usedToday.get(k.id):""); e.title=k.id;
+    e.onclick=()=>{ highlight=k; highlightUntil=performance.now()+4000; }; e.onmouseenter=()=>{hover=k}; e.onmouseleave=()=>{ if(hover===k) hover=null; }; box.appendChild(e); }
+  if (hid){ const e=document.createElement("span"); e.className="sk"; e.textContent="그 밖의 스킬 "+hid+"개"; box.appendChild(e); }
 }
 
 /* =====================================================================
@@ -939,10 +1353,14 @@ function drawSteam(g, now){
   g.globalAlpha=1;
 }
 // 말풍선. x 는 머리 가운데, y 는 말풍선 아래쪽(도면 좌표). 글씨는 화면 픽셀로 그린다.
-function bubble(g, x, y, text, color){
+// used 를 주면 이미 그린 말풍선과 겹치지 않게 위로 올린다.
+function bubble(g, x, y, text, color, used){
   const u=useFont(g,6); text=fitText(g, text, Math.max(140*K, 168*DPR));
   const tw=Math.round(g.measureText(text).width), w=tw+8*u, h=15*u;
-  const cx=Math.round(x*K), bx=Math.round(Math.max(2*K,Math.min(cv.width-w-2*K,cx-w/2))), by=Math.round(y*K-h-2*u);
+  const cx=Math.round(x*K), bx=Math.round(Math.max(2*K,Math.min(cv.width-w-2*K,cx-w/2))), by0=Math.round(y*K-h-2*u);
+  let by=by0;
+  if (used){ const hit=()=>used.find(r=>bx<r.x+r.w+2*u&&r.x<bx+w+2*u&&by<r.y+r.h+2*u&&r.y<by+h+2*u);
+    for (let n=0,r;n<8 && (r=hit());n++) by=Math.round(Math.min(by-1, r.y-h-3*u)); if (by<2*u) by=by0; used.push({x:bx,y:by,w,h}); }
   const fill=color||"#fff8e8";
   dpx(g,"#000",bx-u,by-u,w+2*u,h+2*u); dpx(g,fill,bx,by,w,h);
   dpx(g,"#000",cx-2*u,by+h,5*u,3*u); dpx(g,fill,cx-u,by+h,3*u,2*u); // 꼬리
@@ -954,7 +1372,7 @@ function drawAgent(g, a, now){
   let dir = a.dir==="left"||a.dir==="right" ? "side" : a.dir;
   if (sit) dir="up";
   const frame = a.moving ? 1+Math.floor(a.walkT)%2 : 0;
-  const spr = sprite(a.look, dir, frame, a.id);
+  const spr = sprite(a.look, dir, frame, a.sprKey||a.id);
   const bob = sit && a.state==="working" ? (Math.floor(now/180)%2) : (!a.moving && a.state==="idle" ? (Math.floor(now/900+a.id.length)%2) : 0);
   let X=Math.round(a.x-6), Y=Math.round(a.y-17+bob);
   // 그림자
@@ -966,6 +1384,7 @@ function drawAgent(g, a, now){
     px(g,"#1f1b2b",cx,cy+5,10,5); px(g,a.isBoss?"#7a2e1e":"#3c3456",cx+1,cy+6,8,3);
     if (a.state==="working"){ const k=Math.floor(now/120)%2; px(g,a.look.skin,X+1+k,Y+9,2,2); px(g,a.look.skin,X+9-k,Y+9,2,2); }
   }
+  if (a.kind && a.state==="working" && !a.moving) drawLaptop(g,a,now);
   // 머리 위 표시
   const headY = Y-2;
   if (a.state==="waiting"){ const p=Math.floor(now/300)%2; px(g,"#000",X+4,headY-12,5,11); px(g,p?"#ffd166":"#ff9f1a",X+5,headY-11,3,6); px(g,p?"#ffd166":"#ff9f1a",X+5,headY-4,3,2);
@@ -977,12 +1396,13 @@ function drawAgent(g, a, now){
 // 이름표: 캐릭터를 다 그린 뒤 한꺼번에 그려서 다른 캐릭터에 가리지 않는다.
 // 라운지처럼 사람이 몰린 곳에서는 이름표끼리 겹치면 글씨가 뭉개지므로, 겹치는 이름표는 건너뛴다.
 // (마우스를 올린 사람, 일하는 사람, 팀장이 먼저 자리를 잡는다. 건너뛴 이름은 옆 명단과 마우스 올리기로 볼 수 있다.)
+let nameRects = []; // 이번 프레임에 그린 이름표 자리. 말풍선이 이름을 가리지 않게 피한다.
 function drawNames(g, now){
   const rank = a => (a===hover || (highlight===a && now<highlightUntil)) ? 0 : a.state!=="idle" ? 1 : a.isBoss ? 2 : 3;
-  const list = [boss,...staff].sort((p,q)=>rank(p)-rank(q) || p.y-q.y);
-  const placed = [];
+  const list = [boss,...staff,...guests,...skills.filter(k=>k.name && k.shown && (SEATS.named || !k.home() || k===hover || (highlight===k&&now<highlightUntil)) && (!k.global||!k.home()))].sort((p,q)=>rank(p)-rank(q) || p.y-q.y);
+  const placed = nameRects = [];
   for (const a of list){
-    const u = useFont(g,6), name = fitText(g, a.name, Math.max(44*K, 48*DPR));
+    const u = useFont(g,6), name = fitText(g, a.name, a.kind==="skill" ? (a.home() ? (NAMED_W-5)*K : 80*K) : Math.max(44*K, 48*DPR));
     const w = g.measureText(name).width+4*u, h = 14*u, x = a.x*K-w/2, y = Math.round((a.y+1)*K);
     if (placed.some(r => x < r.x+r.w+u && r.x < x+w+u && y < r.y+r.h && r.y < y+h)) continue;
     placed.push({x,y,w,h});
@@ -990,13 +1410,16 @@ function drawNames(g, now){
   }
 }
 function drawBubbles(g, now){
-  for (const a of [...staff,boss]){
-    const fresh = now - a.changedAt < 5000;
+  const used = BV ? nameRects.slice() : null, said = new Set();
+  for (const a of [...staff,boss,...guests,...skills]){
+    if (a===boss && owner.main && a.state==="working" && a!==hover) continue; // 스킬 직원이 같은 말을 하고 있다
+    const fresh = now - a.changedAt < (a.kind?8000:5000);
     const show = a===hover || (highlight===a&&now<highlightUntil) || a.state==="waiting" || a.state==="error" || (fresh && a.state!=="idle") ;
     if (!show) continue;
+    if (used){ if (a!==hover && said.has(a.doing)) continue; said.add(a.doing); } // 직원과 스킬이 같은 말을 하면 한 번만
     const c = a.state==="waiting"?"#ffe9a8": a.state==="error"?"#ffc2c8": a.state==="done"?"#cfe8ff":"#fff8e8";
     const sit = a.seated();
-    bubble(g, Math.round(a.x), Math.round(a.y-21-(sit?0:1)), cut(a.doing,26), c);
+    bubble(g, Math.round(a.x), Math.round(a.y-21-(sit?0:1)), cut(a.doing,26), c, used);
   }
 }
 
@@ -1004,15 +1427,19 @@ let last=performance.now();
 function frame(t){
   const dt=Math.min(.05,(t-last)/1000); last=t;
   const now=t;
-  for (const a of [boss,...staff]) a.update(dt, now);
+  for (const a of [boss,...staff,...guests]) a.update(dt, now);
+  for (const k of skills) if (!k.home()) k.update(dt, now);
+  if (guests.some(g=>g.gone())) guests=guests.filter(g=>!g.gone());
   fx.update(dt);
   ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
   ctx.drawImage(bg,0,0);
   drawWindows(ctx, now); drawMonitors(ctx, now); drawServer(ctx, now); drawSteam(ctx, now);
-  const all=[boss,...staff].sort((p,q)=>p.y-q.y);
+  drawLights(ctx, now); drawCrowd(ctx);
+  const all=[boss,...staff,...guests,...skills.filter(k=>!k.home())].sort((p,q)=>p.y-q.y);
   for (const a of all) drawAgent(ctx,a,now);
   drawNames(ctx, now);
   fx.draw(ctx);
+  drawShelfTitles(ctx, now);
   drawBubbles(ctx, now);
   requestAnimationFrame(frame);
 }
@@ -1024,6 +1451,7 @@ const rosterEl=document.getElementById("roster"), logEl=document.getElementById(
 let rows={};
 function buildRoster(){
   rosterEl.innerHTML=""; rows={};
+  const bp=brainPanel(); if (bp) rosterEl.append(bp.n);
   const teams=[["팀장실",[boss]], ...deptOrder.map(n=>[n, staff.filter(s=>s.dept===n)])];
   for (const [tn,list] of teams){
     const h=document.createElement("h2"); h.textContent=tn+" ("+list.length+")"; rosterEl.appendChild(h);
@@ -1038,7 +1466,8 @@ function buildRoster(){
       rosterEl.appendChild(r); rows[a.id]=r;
     }
   }
-  if (!staff.length){ const p=document.createElement("p"); p.className="empty";
+  if (bp) rosterEl.append(bp.s);
+  if (!staff.length && !(BV&&BV.rooms.length) && !LEC){ const p=document.createElement("p"); p.className="empty";
     p.textContent=words.empty; rosterEl.appendChild(p); }
 }
 
@@ -1049,13 +1478,21 @@ function applyCompany(c, opts){
   companyName = nfc(c.name) || "나만의 AI 오피스";
   document.getElementById("coName").textContent = companyName;
   document.title = companyName+" 에이전트 오피스";
-  const list = (c.staff||[]).map(x=>({id:String(x.id||""), name:nfc(x.name)||String(x.id||""), role:nfc(x.role), dept:nfc(x.dept)}))
+  let list = (c.staff||[]).map(x=>({id:String(x.id||""), name:nfc(x.name)||String(x.id||""), role:nfc(x.role), dept:nfc(x.dept), skills:x.skills||""}))
     .filter(x=>x.id && x.id!=="main" && x.dept);
+  // 강의용 보기: 보이기로 한 프로젝트의 부서만 남긴다.
+  if (LEC && !demo){ const f=d=>{ const m=(brain&&brain.map||[]).find(x=>nfc(x[0])===d); return m?nfc(m[1]):d; }; list=list.filter(x=>(roomVisible(x.dept)||roomVisible(f(x.dept))) && !wordHit(x.dept+" "+x.name+" "+x.role)); }
   const names = [...new Set(list.map(x=>x.dept))];
   const before = new Set(deptOrder);
   deptOrder = deptOrder.filter(n=>names.includes(n)).concat(names.filter(n=>!before.has(n)));
   const newDepts = opts.celebrate ? names.filter(n=>!before.has(n)) : [];
-  DEPT_LIST = deptOrder.map(n=>({name:n, ids:list.filter(x=>x.dept===n).map(x=>x.id)}));
+  const hadRooms = new Set(DEPT_ROOMS.map(r=>r.name));
+  BV = brainView(deptOrder);
+  const newSkills = buildSkills(opts.celebrate);
+  if (!brain || demo){ guests=[]; for (const w of Object.keys(owner)) delete owner[w]; }
+  for (const k of Object.keys(lit)) delete lit[k];
+  document.body.classList.toggle("brain", !!BV); document.body.classList.toggle("noStaff", !list.length);
+  DEPT_LIST = deptOrder.map(n=>({name:n, ids:list.filter(x=>x.dept===n).map(x=>x.id)})).concat(BV?BV.rooms:[]);
   arrange(true);
   fitCanvas(true);
   const old = byId, next = {}, hires = [];
@@ -1063,12 +1500,13 @@ function applyCompany(c, opts){
   staff = list.map(x=>{
     let a = old[x.id]; const fresh = !a;
     if (fresh) a = new Agent(Object.assign({}, x, {look:lookFor(x.id)}), false);
-    Object.assign(a, {name:x.name, role:x.role, dept:x.dept}); a.desk = DESKS[x.id];
+    Object.assign(a, {name:x.name, role:x.role, dept:x.dept, skills:x.skills}); a.desk = DESKS[x.id];
     if (fresh && opts.celebrate){ a.x = 2*T+8; a.y = 9*T+14; a.say("입사 첫날이에요"); hires.push(a); }
     next[x.id] = a; return a;
   });
   byId = next;
   resetWalks();
+  seatSkills(newSkills);
   buildRoster();
   drawBackground();
   for (const n of newDepts){
@@ -1079,6 +1517,9 @@ function applyCompany(c, opts){
     log(boss, "새 부서가 생겼어요: "+n+" ("+r.count+"명)", "#ffd166");
   }
   for (const a of hires) log(a, "입사했어요. 잘 부탁드려요", "#5be08c");
+  for (const k of newSkills.slice(0,12)){ k.say("새로 들어온 스킬이에요"); log(k, "새 스킬 직원이 들어왔어요", "#5be08c"); }
+  if (opts.celebrate && BV) for (const r of DEPT_ROOMS) if (r.mini && !hadRooms.has(r.name)){ lit[r.key]={until:performance.now()+45000};
+    fx.confetti((r.x0+3)*T,(r.y0+1.5)*T); fx.text((r.x0+3)*T,(r.y0+1)*T,"새 방","#ffd166"); log(boss,"새 방이 생겼어요: "+r.name,"#ffd166"); }
 }
 // 도면이 바뀐 뒤: 가던 길을 잊고, 벽이나 책상 속에 있게 된 사람은 라운지로 옮긴다.
 // seated 에 든 사람(자리에 앉아 있던 사람)은 새 자리에 바로 앉힌다.
@@ -1103,6 +1544,11 @@ function refreshPanel(){
     r.children[3].textContent=a.doing; r.classList.toggle("hl", hover===a);
     if (!a.isBoss){ if(["working","waiting","called","error"].includes(st)) work++; if(st==="done") done++; }
   }
+  for (const [w,k] of Object.entries(owner)) if (Date.now()-k.lastEventAt>600000) release(w,true);
+  dropGuests(g=>Date.now()-g.lastEventAt>600000);
+  work+=skills.filter(k=>k.state==="working").length; paintPanel();
+  document.getElementById("stSkill").textContent=skills.filter(k=>!k.global).length;
+  document.getElementById("stNote").textContent=notes.length+noteHidden;
   document.getElementById("stStaff").textContent=staff.length;
   document.getElementById("stWork").textContent=work;
   document.getElementById("stDone").textContent=done;
@@ -1123,7 +1569,7 @@ function showBriefing(text, by){
 }
 cv.addEventListener("mousemove",ev=>{
   const r=cv.getBoundingClientRect(), x=(ev.clientX-r.left)/r.width*W, y=(ev.clientY-r.top)/r.height*H;
-  hover=null; for (const a of [boss,...staff]) if (Math.abs(a.x-x)<7 && y>a.y-18 && y<a.y+4) hover=a;
+  hover=null; for (const a of [...skills.filter(k=>k.name&&(!k.global||!k.home())),...guests,boss,...staff]) if (Math.abs(a.x-x)<7 && y>a.y-18 && y<a.y+4) hover=a;
   cv.style.cursor=hover?"pointer":"default";
 });
 cv.addEventListener("mouseleave",()=>hover=null);
@@ -1142,8 +1588,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ draw
 function refit(){
   const seated = new Set([boss,...staff].filter(a=>a.seated()));
   const moved = arrange(false);
-  if (moved){ boss.desk = DESKS.main; for (const a of staff) a.desk = DESKS[a.id]; resetWalks(seated); }
-  if (fitCanvas(moved) || moved) drawBackground();
+  if (moved){ boss.desk = DESKS.main; for (const a of staff) a.desk = DESKS[a.id]; resetWalks(seated); seatSkills([]); }
+  if (fitCanvas(moved) || moved){ crowdDirty=true; drawBackground(); }
 }
 window.addEventListener("resize", refit);
 if (window.ResizeObserver) new ResizeObserver(refit).observe(document.querySelector("main"));
