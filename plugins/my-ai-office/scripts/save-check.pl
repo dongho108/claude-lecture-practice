@@ -14,6 +14,9 @@ use Encode ();
 my $MAX_READ = 5_000_000;     # 이보다 큰 파일은 이름만 본다
 my $MAX_PUSH = 95_000_000;    # GitHub은 100MB 넘는 파일을 받지 않는다
 
+# 윈도우 사용자 이름이 한글이면 PowerShell 에서 부른 perl 이 홈 폴더를 C:\Users\?? 로 잘못 안다. 그러면 git 이 멈춘다.
+$ENV{HOME} = $ENV{USERPROFILE} if $ENV{USERPROFILE} && $^O =~ /msys|cygwin/ && !(defined $ENV{HOME} && -d $ENV{HOME});
+
 sub fail { print STDERR "error: $_[0]\n"; exit 1 }
 my $all = 0;
 for (@ARGV) { if ($_ eq '--all') { $all = 1 } else { fail("unknown option: $_") } }
@@ -24,9 +27,15 @@ sub git {                                             # 결과를 바이트 그�
     local $/; my $out = <$fh>;
     return close($fh) ? (defined $out ? $out : '') : undef;
 }
-sub quiet_ok { my $cmd = "git $_[0] >/dev/null 2>&1"; return system('sh', '-c', $cmd) == 0 }
+sub quiet_ok {                                        # 됐는지만 본다. 윈도우 PowerShell 에는 sh 가 없어 셸을 거치지 않는다
+    open my $out, '>&', \*STDOUT; open my $err, '>&', \*STDERR;
+    open STDOUT, '>', '/dev/null'; open STDERR, '>', '/dev/null';
+    my $rc = system { 'git' } 'git', @_;
+    open STDOUT, '>&', $out; open STDERR, '>&', $err;
+    return $rc == 0;
+}
 
-fail('not a git repository') unless quiet_ok('rev-parse --is-inside-work-tree');
+fail('not a git repository') unless quiet_ok('rev-parse', '--is-inside-work-tree');
 my $prefix = git('rev-parse', '--show-prefix');
 fail('not the top folder of this repository') if !defined $prefix || $prefix =~ /\S/;
 
@@ -129,7 +138,7 @@ sub check_diff {                                      # -U0 diff 에서 더해�
 }
 
 my @DIFF = qw(-U0 --no-color --no-ext-diff --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/);
-my $has_head = quiet_ok('rev-parse --verify HEAD');
+my $has_head = quiet_ok('rev-parse', '--verify', 'HEAD');
 my @list = ('ls-files', '-z', '-o', '--exclude-standard');
 push @list, '-c' if $all || !$has_head;
 my %once;
@@ -141,7 +150,7 @@ if ($has_head) {
             if (-f $p && -s $p > $MAX_PUSH) { $found++; printf "found too-big %s (%d MB)\n", $p, (-s $p) / 1_000_000 }
         }
     }
-    my $range = $all ? 'HEAD' : quiet_ok('rev-parse --verify "@{u}"') ? '@{u}..HEAD' : '';
+    my $range = $all ? 'HEAD' : quiet_ok('rev-parse', '--verify', '@{u}') ? '@{u}..HEAD' : '';
     check_diff(git('log', '-p', '--format=', @DIFF, $range) // '', ' (in an earlier commit)') if $range;
 }
 
@@ -151,7 +160,7 @@ for my $p (split /\0/, git('ls-files', '-z', '-o', '-i', '--exclude-standard') /
     print "left-out $p\n" if $base =~ $SECRET_NAME || $base =~ /^credentials.*\.json$/i;
 }
 # 이름이 없으면 git 이 컴퓨터 계정 이름으로 멋대로 커밋한다. 그 전에 물어보게 한다.
-my $no_name = !quiet_ok('config user.name') || !quiet_ok('config user.email');
+my $no_name = !quiet_ok('config', 'user.name') || !quiet_ok('config', 'user.email');
 print "need-name: git user.name or user.email is empty. Ask before committing.\n" if $no_name;
 printf "%s files=%d found=%d\n", ($found || $no_name ? 'STOP' : 'ok'), $files, $found;
 exit($found || $no_name ? 3 : 0);

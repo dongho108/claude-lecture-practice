@@ -51,7 +51,13 @@ github.com/dongho108/claude-lecture-practice 저장소의 skills/humanizer 폴�
 
 ## 플러그인 설치
 
-클로드 코드에서 이 두 줄을 입력합니다. 이 저장소가 플러그인 마켓플레이스 역할을 해서, 실습 플러그인이 늘어나도 같은 주소로 받습니다.
+클로드 데스크톱 앱만 깔린 컴퓨터라면 Code 탭에 이 문장을 붙여 넣습니다. Git, GitHub 로그인, 플러그인을 클로드가 하나씩 준비합니다(`prepare.md`).
+
+```
+내 컴퓨터를 준비해줘. https://raw.githubusercontent.com/dongho108/claude-lecture-practice/main/prepare.md 를 내려받아 읽고, 적힌 순서대로 해줘. 거기 나온 프로그램은 설치해도 돼.
+```
+
+직접 설치하려면 클로드 코드에서 이 두 줄을 입력합니다. 이 저장소가 플러그인 마켓플레이스 역할을 해서, 실습 플러그인이 늘어나도 같은 주소로 받습니다.
 
 ```
 /plugin marketplace add dongho108/claude-lecture-practice

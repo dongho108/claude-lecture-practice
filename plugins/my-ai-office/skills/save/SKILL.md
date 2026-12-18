@@ -8,7 +8,7 @@ description: 회사 폴더(office/회사규칙.md 가 있는 위키)에서 지�
 회사 폴더의 지금 상태를 커밋(저장 기록)으로 만들고, GitHub에 연결돼 있으면 올린다. 사용자에게는 짧고 쉬운 말로 한다.
 
 지킬 것
-- 비밀번호, 토큰, 키를 대화에 적어 달라고 하지 않는다. 사용자가 적어 주어도 쓰지 않는다. 로그인은 사용자가 GitHub Desktop에서 한다.
+- 비밀번호, 토큰, 키를 대화에 적어 달라고 하지 않는다. 사용자가 적어 주어도 쓰지 않는다. 로그인은 사용자가 브라우저에서 한다.
 - 강제로 덮어쓰는 푸시(`--force`, `-f`, `--force-with-lease`)는 사용자가 시켜도 하지 않고, 고를 것으로 내놓지도 않는다. 다른 곳에서 올린 것이 사라지기 때문이라고 알리고 4단계대로 합쳐서 올린다. `git reset --hard` 나 `git clean` 처럼 파일이 사라지는 명령도 쓰지 않는다.
 - 찾아낸 비밀값은 대화나 커밋 글에 옮겨 적지 않는다. 파일 이름과 줄 번호만 말한다.
 
@@ -16,7 +16,7 @@ description: 회사 폴더(office/회사규칙.md 가 있는 위키)에서 지�
 
 ## 1단계: 폴더 보기
 - office/회사규칙.md 가 없으면 회사 폴더가 아니다. 이 스킬의 순서를 쓰지 않는다. 코드 저장소라면 그 저장소의 방식대로 하고, 아무것도 아닌 폴더면 회사 폴더를 열고 다시 말해 달라고 한다.
-- git 이 있는지 먼저 본다. 맥에서는 `xcode-select -p` 가 실패하면 git 이 없는 것이다. 이때 git 명령을 돌리면 설치 창이 뜨니 먼저 알려 준다. 없으면 맥은 터미널에서 `xcode-select --install`, 윈도우는 https://git-scm.com 에서 깔아 달라고 하고 멈춘다.
+- git 이 있는지 먼저 본다. 맥에서는 `xcode-select -p` 가 실패하면 git 이 없는 것이다. 이때 그냥 `git` 을 부르면 설치 창이 뜬다. `~/.local/bin/git` 이 있으면 명령 앞에 `export PATH="$HOME/.local/bin:$PATH"; ` 를 붙여 쓴다. 어디에도 없으면 깔아도 되는지 묻고, 맥은 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/prepare.sh" github`, 윈도우는 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/prepare.ps1" github` 을 돌린다(timeout 600000).
 - `git rev-parse --show-toplevel` 로 저장소의 맨 위 폴더를 본다.
   - 저장소가 아니면 `git init` 과 `git symbolic-ref HEAD refs/heads/main` 을 돌리고 이어서 한다. 이 폴더는 아직 내 컴퓨터에만 저장된다.
   - 맨 위가 지금 폴더가 아니라 더 위의 폴더면 멈춘다. 다른 파일까지 같이 저장될 수 있으니 어떻게 할지 묻는다.
@@ -26,7 +26,7 @@ description: 회사 폴더(office/회사규칙.md 가 있는 위키)에서 지�
 ```
 perl "${CLAUDE_PLUGIN_ROOT}/scripts/save-check.pl"
 ```
-윈도우 PowerShell 이라 perl 을 못 찾으면 `& "$env:ProgramFiles\Git\usr\bin\perl.exe"` 로 부른다. 이 검사는 .gitignore 에 현황판 기록(office/state)과 .env 같은 비밀 파일을 적어 두고, 이번에 저장될 내용을 살핀다.
+윈도우 PowerShell 이라 perl 을 못 찾으면 Git 에 든 것을 부른다: `& "$env:LOCALAPPDATA\Programs\Git\usr\bin\perl.exe"` 또는 `& "$env:ProgramFiles\Git\usr\bin\perl.exe"`. 이 검사는 .gitignore 에 현황판 기록(office/state)과 .env 같은 비밀 파일을 적어 두고, 이번에 저장될 내용을 살핀다.
 
 - `ok` 로 끝나면 3단계로 간다. `left-out 파일` 은 이미 빼 둔 비밀 파일이다. 처음 나왔을 때 한 번만 "○○ 파일은 저장에서 뺐습니다"라고 알린다.
 - `STOP` 으로 끝나면 **커밋하지 않고 멈춘다.** `found` 줄의 파일과 줄 번호, 종류를 쉬운 말로 알리고 어떻게 할지 묻는다.
@@ -49,6 +49,7 @@ git add -A
 git -c user.useConfigOnly=true commit -m "한 줄 설명"
 ```
 
+- 커밋 명령에 `-c user.name` 이나 `-c user.email` 을 넣지 않는다. 대화나 설정에서 본 사용자 이메일도 쓰지 않는다. 이름은 이미 정해진 것을 그대로 쓴다.
 - 바뀐 것이 없으면 커밋하지 않는다. 아직 안 올린 커밋이 있으면 4단계로 가고, 그것도 없으면 "새로 저장할 것이 없습니다"라고 하고 끝낸다.
 
 ## 4단계: 올리기
@@ -72,7 +73,7 @@ GIT_TERMINAL_PROMPT=0 git -c credential.interactive=false push
 올린 적이 없는 브랜치라 upstream 이 없다고 하면 `push -u origin HEAD` 로 한다(원격 이름이 origin 이 아니면 그 이름).
 
 받기나 올리기가 막혔을 때
-- 로그인 문제(`could not read Username`, `Authentication failed`, `Permission denied`, `403`, `Repository not found`): 흔한 일이고 커밋은 되어 있다. 다시 시도하거나 로그인 설정을 바꾸지 않는다. "저장(커밋)은 됐습니다. 올리기는 GitHub Desktop에서 해 주세요. 이 폴더의 저장소를 고르고 위쪽의 **Push origin** 을 누르면 됩니다. **Fetch origin** 이나 **Pull origin** 이 보이면 그것을 먼저 누릅니다."라고 안내한다. 저장소 목록에 없으면 File > Add Local Repository 로 이 폴더를 더한다.
+- 로그인 문제(`could not read Username`, `unable to get password`, `Authentication failed`, `Permission denied`, `403`, `Repository not found`): 흔한 일이고 커밋은 되어 있다. "저장(커밋)은 됐고, 올리려면 GitHub 로그인이 필요합니다. 지금 할까요?"라고 묻는다. 하겠다고 하면 `${CLAUDE_PLUGIN_ROOT}/skills/setup-company/github.md` 의 1단계와 2단계로 로그인한 뒤 올리기를 다시 한다. 로그인돼 있는데도 막히면 다른 계정일 수 있으니 `gh api user --jq .login` 의 이름을 알려 주고 맞는지 묻는다. GitHub Desktop을 쓰는 사람이면 이 폴더의 저장소를 고르고 **Push origin** 을 눌러도 된다(**Pull origin** 이 보이면 그것을 먼저).
 - 그사이 다른 곳에서 또 올라왔다고 거절되면(`rejected`, `fetch first`) 받기부터 한 번만 다시 한다.
 - GitHub이 비밀값을 찾아 거절하면(`push protection`, `GH013`) 우회하지 않는다. 어느 파일인지 알려 주고 2단계처럼 묻는다.
 - 인터넷 문제면 커밋은 됐으니 나중에 "저장해줘"라고 다시 하면 된다고 알린다.

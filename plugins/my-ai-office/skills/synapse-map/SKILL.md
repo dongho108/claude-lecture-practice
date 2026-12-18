@@ -22,6 +22,7 @@ perl "${CLAUDE_PLUGIN_ROOT}/scripts/synapse-map.pl"
 
 ```
 & "$env:ProgramFiles\Git\usr\bin\perl.exe" "${CLAUDE_PLUGIN_ROOT}/scripts/synapse-map.pl"
+& "$env:LOCALAPPDATA\Programs\Git\usr\bin\perl.exe" "${CLAUDE_PLUGIN_ROOT}/scripts/synapse-map.pl"
 ```
 
 - 윈도우에 Git for Windows 가 없으면 https://git-scm.com 에서 깔아 달라고 안내하고 멈춘다.
