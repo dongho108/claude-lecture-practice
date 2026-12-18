@@ -7,10 +7,10 @@ description: 회사 폴더의 노트가 서로 어떻게 이어져 있는지 우
 
 회사 폴더의 노트(.md)를 점으로, [[링크]]를 선으로 그린 지도를 만들어 브라우저로 연다. 노트는 읽기만 한다. 사용자에게는 짧게 말한다.
 
-> Codex에서 쓸 때: 아래 명령의 플러그인 폴더 경로가 `${CLAUDE_PLUGIN_ROOT}` 글자 그대로 보이면, 이 SKILL.md 가 있는 폴더의 두 단계 위 폴더(플러그인 폴더)로 바꿔 쓴다.
+> Codex에서 쓸 때: 아래 명령의 플러그인 폴더 경로가 `${CLAUDE_PLUGIN_ROOT}` 글자 그대로 보이면, 이 SKILL.md 가 있는 폴더의 두 단계 위 폴더(플러그인 폴더)로 바꿔 쓴다. 지도를 여는 `open` 은 Codex 샌드박스에서 막히므로 승인을 요청해서 돌린다.
 
 ## 1단계: 만들기
-office/회사규칙.md 가 없으면 /my-ai-office:start 부터 하라고 안내하고 멈춘다. 있으면 회사 폴더 맨 위에서 돌린다.
+office/회사규칙.md 가 없으면 /my-ai-office:setup-company 부터 하라고 안내하고 멈춘다. 있으면 회사 폴더 맨 위에서 돌린다.
 
 ```
 perl "${CLAUDE_PLUGIN_ROOT}/scripts/synapse-map.pl"
