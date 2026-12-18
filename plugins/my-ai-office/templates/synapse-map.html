@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시냅스 지도</title>
+<style>
+:root {
+  --font: "SUIT", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+/* 단색만 쓴다 */
+[data-theme="dark"] {
+  --bg: #04060a; --panel: rgba(8, 11, 16, 0.86); --raise: #0f141b; --rule: #1b222c; --rule-strong: #2e3845;
+  --ink: #e7ecf2; --ink-2: #aeb8c4; --dim: #6f7b89; --faint: #414b57;
+  --edge: 170,190,215; --star: 214,224,238; --pulse: #f4f7fb; --focus: #e7ecf2;
+}
+[data-theme="light"] {
+  --bg: #eceff2; --panel: rgba(247, 248, 250, 0.9); --raise: #ffffff; --rule: #d4d9df; --rule-strong: #b2bac3;
+  --ink: #141920; --ink-2: #39424d; --dim: #66717d; --faint: #a3acb6;
+  --edge: 40,52,68; --star: 60,72,90; --pulse: #141920; --focus: #141920;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+canvas#g { position: fixed; inset: 0; display: block; cursor: grab; touch-action: none; }
+canvas#g.dragging { cursor: grabbing; }
+canvas#g.on-node { cursor: pointer; }
+
+.top { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: 14px 18px; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.brand { display: flex; flex-direction: column; gap: 3px; white-space: nowrap; }
+.brand h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+.brand .count { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.02em; }
+.search { position: relative; margin-left: auto; width: min(360px, 42vw); }
+.search input { width: 100%; height: 36px; padding: 0 38px 0 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; font-size: 13.5px; }
+.search input::placeholder { color: var(--faint); }
+.search input:focus { border-color: var(--rule-strong); outline: none; }
+.search kbd { position: absolute; right: 9px; top: 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); border: 1px solid var(--rule); border-radius: 4px; padding: 1px 6px; }
+.results { position: absolute; top: 42px; left: 0; right: 0; background: var(--raise); border: 1px solid var(--rule); border-radius: 6px; max-height: 52vh; overflow: auto; display: none; }
+.results.open { display: block; }
+.results button { display: grid; grid-template-columns: 9px 1fr; gap: 3px 10px; width: 100%; text-align: left; padding: 8px 12px; background: none; border: 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.results button:last-child { border-bottom: 0; }
+.results button.active, .results button:hover { background: var(--rule); }
+.results .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; }
+.results .t { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results .p { grid-column: 2; font-family: var(--mono); font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results .none { padding: 12px; font-size: 13px; color: var(--dim); }
+.iconbtn { height: 36px; min-width: 36px; padding: 0 11px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.iconbtn:hover { border-color: var(--rule-strong); color: var(--ink); }
+
+.controls { position: fixed; top: 74px; left: 18px; width: 236px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; }
+.controls summary { list-style: none; cursor: pointer; padding: 10px 14px; font-weight: 700; font-size: 12.5px; display: flex; justify-content: space-between; color: var(--ink-2); }
+.controls summary::-webkit-details-marker { display: none; }
+.controls summary::after { content: "+"; font-family: var(--mono); color: var(--dim); }
+.controls[open] summary::after { content: "−"; }
+.controls .body { padding: 2px 14px 14px; display: grid; gap: 11px; max-height: calc(100vh - 200px); overflow: auto; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row label { color: var(--ink-2); }
+.sw { appearance: none; width: 30px; height: 17px; border-radius: 9px; background: var(--rule-strong); position: relative; cursor: pointer; flex: none; margin: 0; transition: background .15s; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--dim); transition: transform .15s, background .15s; }
+.sw:checked { background: var(--ink); }
+.sw:checked::after { transform: translateX(13px); background: var(--bg); }
+.seg { display: flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { flex: 1; padding: 5px 0; background: none; border: 0; border-right: 1px solid var(--rule); cursor: pointer; font-size: 12px; color: var(--dim); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 700; }
+.field-label { font-size: 11px; color: var(--dim); margin-bottom: 6px; }
+.controls select { width: 100%; height: 30px; background: var(--raise); border: 1px solid var(--rule); border-radius: 6px; padding: 0 8px; font-size: 12.5px; }
+.hr { height: 1px; background: var(--rule); margin: 2px 0; }
+.local-row[aria-disabled="true"] { opacity: .45; }
+.hint { font-size: 11.5px; color: var(--dim); line-height: 1.55; }
+
+.card { position: fixed; top: 74px; right: 18px; bottom: 92px; width: 360px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; display: none; flex-direction: column; overflow: hidden; }
+.card.open { display: flex; }
+.card header { padding: 16px 18px 14px; border-bottom: 1px solid var(--rule); position: relative; }
+.card .crumb { font-family: var(--mono); font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 8px; margin-bottom: 8px; word-break: break-all; padding-right: 26px; }
+.card .crumb .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.card h2 { margin: 0; font-size: 19px; line-height: 1.32; font-weight: 800; letter-spacing: -0.015em; word-break: keep-all; overflow-wrap: anywhere; }
+.card .meta { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); display: flex; gap: 14px; flex-wrap: wrap; }
+.card .actions { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+.card .actions button { height: 28px; padding: 0 10px; background: var(--raise); border: 1px solid var(--rule); border-radius: 5px; cursor: pointer; font-size: 12px; color: var(--ink-2); }
+.card .actions button:hover { border-color: var(--rule-strong); color: var(--ink); }
+.card .actions button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.card .close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; background: none; border: 0; cursor: pointer; color: var(--dim); font-size: 18px; line-height: 1; }
+.card .close:hover { color: var(--ink); }
+.card .scroll { overflow: auto; padding: 4px 18px 18px; }
+.card section { padding-top: 14px; }
+.card h3 { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; color: var(--dim); display: flex; justify-content: space-between; }
+.card h3 span { font-family: var(--mono); font-weight: 400; }
+.preview { font-size: 13px; line-height: 1.7; color: var(--ink-2); margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips button { padding: 2px 8px; border: 1px solid var(--rule); border-radius: 4px; background: none; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.chips button:hover { border-color: var(--rule-strong); color: var(--ink); }
+.links { list-style: none; margin: 0; padding: 0; }
+.links li button { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 6px 0; background: none; border: 0; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.links li button:hover { color: var(--ink); }
+.links li button:hover .nm { text-decoration: underline; text-underline-offset: 3px; }
+.links .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.links .dot.ghost { background: none !important; border: 1px dashed var(--dim); }
+.links .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links .dir { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--faint); flex: none; }
+.empty { font-size: 12.5px; color: var(--faint); }
+
+.strata { position: fixed; left: 18px; right: 18px; bottom: 16px; }
+.strata .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; font-size: 11.5px; color: var(--dim); }
+.strata .head b { color: var(--ink-2); font-weight: 700; }
+.strata .head .reset { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+.strata .head .reset[hidden] { display: none; }
+.bar { display: flex; height: 6px; gap: 3px; }
+.bar button { min-width: 3px; border: 1px solid transparent; border-radius: 1px; padding: 0; cursor: pointer; transition: transform .12s; transform-origin: bottom; opacity: .9; }
+.bar button.off { background: transparent !important; opacity: 1; }
+.bar button:hover { transform: scaleY(2.2); opacity: 1; }
+.marks { position: relative; height: 18px; margin-top: 6px; font-size: 11px; white-space: nowrap; }
+.marks span { position: absolute; top: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.marks span i { font-style: normal; font-family: var(--mono); color: var(--dim); margin-left: 4px; font-size: 10.5px; }
+.marks span.off { color: var(--faint); text-decoration: line-through; }
+
+.tip { position: fixed; pointer-events: none; background: var(--raise); border: 1px solid var(--rule-strong); border-radius: 5px; padding: 6px 9px; font-size: 12px; display: none; max-width: 320px; z-index: 5; }
+.tip b { font-weight: 700; }
+.tip span { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--dim); margin-top: 2px; }
+
+@media (max-width: 760px) {
+  .top { flex-wrap: wrap; gap: 10px; }
+  .search { order: 3; width: 100%; }
+  .controls { top: 116px; width: calc(100vw - 36px); }
+  .controls:not([open]) { width: auto; }
+  .card { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 58vh; border-radius: 10px 10px 0 0; z-index: 4; background: var(--raise); }
+  .marks { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="g" aria-label="노트 연결 지도"></canvas>
+
+<div class="top">
+  <div class="brand"><h1 id="vaultName">시냅스 지도</h1><span class="count" id="count"></span></div>
+  <div class="search">
+    <input id="q" type="search" placeholder="노트 제목, 경로, #태그로 찾기" autocomplete="off" spellcheck="false" aria-label="노트 찾기">
+    <kbd>/</kbd>
+    <div class="results" id="results" role="listbox"></div>
+  </div>
+  <button class="iconbtn" id="fit" title="전체 보기 (F)">전체 보기</button>
+  <button class="iconbtn" id="theme" title="밝기 바꾸기">밝게</button>
+</div>
+
+<details class="controls" id="controls" open>
+  <summary>보기 설정</summary>
+  <div class="body">
+    <div>
+      <div class="field-label">색 기준</div>
+      <div class="seg" id="colorMode">
+        <button data-v="project" aria-pressed="true">부서</button>
+        <button data-v="top" aria-pressed="false">폴더</button>
+        <button data-v="tag" aria-pressed="false">태그</button>
+      </div>
+    </div>
+    <div class="row"><label for="tSpin">천천히 돌기</label><input class="sw" type="checkbox" id="tSpin" checked></div>
+    <div class="row"><label for="tPulse">신호 흐름</label><input class="sw" type="checkbox" id="tPulse" checked></div>
+    <div class="hr"></div>
+    <div class="row"><label for="tOrph">연결 없는 노트 숨기기</label><input class="sw" type="checkbox" id="tOrph"></div>
+    <div class="row"><label for="tGhost">아직 없는 노트 링크</label><input class="sw" type="checkbox" id="tGhost"></div>
+    <div class="row"><label for="tTags">태그를 점으로</label><input class="sw" type="checkbox" id="tTags"></div>
+    <div class="row"><label for="tFolders">폴더를 점으로</label><input class="sw" type="checkbox" id="tFolders"></div>
+    <div id="tagRow">
+      <div class="field-label">태그로 거르기</div>
+      <select id="tagFilter"><option value="">모든 노트</option></select>
+    </div>
+    <div class="hr"></div>
+    <div class="local-row" id="localRow" aria-disabled="true">
+      <div class="row" style="margin-bottom:8px"><label for="tLocal">고른 노트 주변만</label><input class="sw" type="checkbox" id="tLocal" disabled></div>
+      <div class="seg" id="depth">
+        <button data-v="1" aria-pressed="false">1단계</button>
+        <button data-v="2" aria-pressed="true">2단계</button>
+        <button data-v="3" aria-pressed="false">3단계</button>
+      </div>
+    </div>
+    <div class="hint">노트를 누르면 이웃 노트로 신호가 퍼지고 내용이 열립니다. 바탕을 끌면 돌아가고, Shift를 누른 채 끌면 옮겨집니다. 휠로 확대합니다.</div>
+  </div>
+</details>
+
+<aside class="card" id="card" aria-live="polite">
+  <header>
+    <button class="close" id="cardClose" aria-label="닫기">×</button>
+    <div class="crumb"><span class="dot" id="cDot"></span><span id="cPath"></span></div>
+    <h2 id="cTitle"></h2>
+    <div class="meta" id="cMeta"></div>
+    <div class="actions">
+      <button id="cLocal" aria-pressed="false">주변만 보기</button>
+      <button id="cCenter">가운데로</button>
+      <button id="cCopy">경로 복사</button>
+    </div>
+  </header>
+  <div class="scroll">
+    <section id="sPrev"><h3>미리보기</h3><p class="preview" id="cPrev"></p></section>
+    <section id="sTags"><h3>태그</h3><div class="chips" id="cTags"></div></section>
+    <section><h3>이 노트가 가리키는 노트 <span id="cOutN"></span></h3><ul class="links" id="cOut"></ul></section>
+    <section><h3>이 노트를 가리키는 노트 <span id="cInN"></span></h3><ul class="links" id="cIn"></ul></section>
+  </div>
+</aside>
+
+<div class="strata">
+  <div class="head"><span><b id="legendTitle">부서</b> · 누르면 숨기고, Shift를 누른 채 누르면 그것만 봅니다</span><button class="reset" id="legendReset" hidden>모두 보이기</button></div>
+  <div class="bar" id="bar"></div>
+  <div class="marks" id="marks"></div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const DATA = /*__MAP_DATA__*/null;
+
+/* ---------- base data ---------- */
+const NOTES = DATA.notes;
+const noteById = new Map(NOTES.map(n => [n.id, n]));
+const ghostById = new Map(DATA.ghosts.map(g => [g.id, g]));
+const outLinks = new Map(), inLinks = new Map();
+for (const n of NOTES) { outLinks.set(n.id, []); inLinks.set(n.id, []); }
+for (const l of DATA.links) { outLinks.get(l.s).push(l); if (inLinks.has(l.t)) inLinks.get(l.t).push(l); }
+const tagCount = new Map(DATA.tags.map(t => [t.name, t.count]));
+const realLinkCount = DATA.links.filter(l => l.k !== "ghost").length;
+const DEPT = /^(projects|부서)\//;        // folders that hold one department each
+const HAS_DEPTS = NOTES.some(n => DEPT.test(n.folder));
+// hardly any [[links]] yet: let the folders tie the notes together at first
+const linkedNotes = new Set(DATA.links.filter(l => l.k !== "ghost").flatMap(l => [l.s, l.t]));
+const LOOSE = linkedNotes.size * 3 < NOTES.length;
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- state ---------- */
+const store = (k, v) => { try { if (v !== undefined) localStorage.setItem("synapse-map." + k, JSON.stringify(v)); return JSON.parse(localStorage.getItem("synapse-map." + k)); } catch { return null; } };
+const S = {
+  theme: store("theme") || "dark",
+  colorMode: HAS_DEPTS ? "project" : "top",
+  spin: !REDUCED, pulses: !REDUCED,
+  hideOrphans: false, showGhosts: false, showTags: false, showFolders: LOOSE,
+  tagFilter: "", hidden: new Set(),
+  local: false, depth: 2,
+  selected: null, hover: null, hoverGroup: null, query: "", matches: null,
+};
+
+/* ---------- colours ---------- */
+const HUES = [[38,70],[150,38],[14,66],[212,52],[290,34],[176,44],[54,60],[350,52],[96,38],[234,48],[322,46],[196,40],[26,50],[128,36],[262,40]];
+function hsl(i, theme) {
+  const [h, s] = i < HUES.length ? HUES[i] : [(i * 137.508) % 360, 36];
+  return theme === "dark" ? `hsl(${h.toFixed(0)} ${s}% 72%)` : `hsl(${h.toFixed(0)} ${s}% 38%)`;
+}
+const NEUTRAL = t => t === "dark" ? "hsl(214 10% 58%)" : "hsl(214 8% 46%)";
+const ROOTC = t => t === "dark" ? "#f4f7fb" : "#141920";
+const TOP_LEVEL = "맨 위";           // 폴더에 넣지 않은 노트
+const TOP_TAGS = new Set(DATA.tags.slice(0, 11).map(t => t.name));
+function groupOf(n, mode) {
+  if (mode === "tag") {
+    let best = null;
+    for (const t of n.tags) if (TOP_TAGS.has(t) && (!best || tagCount.get(t) > tagCount.get(best))) best = t;
+    return best ? "#" + best : "태그 없음";
+  }
+  if (mode === "project" && DEPT.test(n.folder)) return n.folder.split("/")[1];
+  return n.top || TOP_LEVEL;
+}
+let GROUPS = [];
+const groupColor = new Map();
+function computeGroups() {
+  const c = new Map();
+  for (const n of NOTES) { const g = groupOf(n, S.colorMode); c.set(g, (c.get(g) || 0) + 1); }
+  GROUPS = [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([key, count]) => ({ key, count }));
+  let i = 0; groupColor.clear();
+  for (const g of GROUPS) {
+    g.color = g.key === "태그 없음" ? NEUTRAL(S.theme) : g.key === TOP_LEVEL ? ROOTC(S.theme) : hsl(i++, S.theme);
+    groupColor.set(g.key, g.color);
+  }
+}
+let CSS = {}, FONT = "sans-serif";
+function readCss() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = k => cs.getPropertyValue(k).trim();
+  CSS = { bg: v("--bg"), ink: v("--ink"), dim: v("--dim"), faint: v("--faint"), edge: v("--edge"), star: v("--star"), pulse: v("--pulse") };
+  FONT = getComputedStyle(document.body).fontFamily;
+}
+
+/* ---------- canvas ---------- */
+const cv = document.getElementById("g"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + "px"; cv.style.height = H + "px";
+}
+
+/* ---------- graph build ---------- */
+let nodes = [], links = [], nodeMap = new Map(), adj = new Map();
+const posCache = new Map();
+function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+
+function buildGraph(reheat = 0.7) {
+  for (const n of nodes) posCache.set(n.id, { x: n.x, y: n.y, z: n.z });
+  const N = new Map();
+  const add = (id, o) => { if (!N.has(id)) N.set(id, Object.assign({ id, deg: 0 }, o)); return N.get(id); };
+  for (const n of NOTES) {
+    const g = groupOf(n, S.colorMode);
+    if (S.hidden.has(g)) continue;
+    if (S.tagFilter && !n.tags.includes(S.tagFilter)) continue;
+    add(n.id, { kind: "note", label: n.title, group: g, note: n });
+  }
+  let L = [];
+  for (const l of DATA.links) {
+    if (!N.has(l.s)) continue;
+    if (l.k === "ghost") {
+      if (!S.showGhosts) continue;
+      add(l.t, { kind: "ghost", label: ghostById.get(l.t).name, group: null });
+    } else if (!N.has(l.t)) continue;
+    L.push({ s: l.s, t: l.t, kind: l.k });
+  }
+  if (S.showTags) {
+    const use = new Map();
+    for (const n of N.values()) if (n.kind === "note") for (const t of n.note.tags) use.set(t, (use.get(t) || 0) + 1);
+    for (const n of [...N.values()]) if (n.kind === "note") for (const t of n.note.tags) {
+      if (use.get(t) < 2) continue;
+      add("#" + t, { kind: "tag", label: "#" + t, group: null });
+      L.push({ s: n.id, t: "#" + t, kind: "tag" });
+    }
+  }
+  if (S.showFolders) {
+    for (const n of [...N.values()]) if (n.kind === "note" && n.note.folder) {
+      const f = n.note.folder;
+      add("/" + f, { kind: "folder", label: f.split("/").pop() + "/", group: null, path: f });
+      L.push({ s: n.id, t: "/" + f, kind: "folder" });
+    }
+    for (const n of [...N.values()]) if (n.kind === "folder") {
+      let p = n.path;
+      while (p.includes("/")) {
+        const parent = p.slice(0, p.lastIndexOf("/"));
+        const had = N.has("/" + parent);
+        add("/" + parent, { kind: "folder", label: parent.split("/").pop() + "/", group: null, path: parent });
+        L.push({ s: "/" + p, t: "/" + parent, kind: "folder" });
+        if (had) break;
+        p = parent;
+      }
+    }
+    const seen = new Set(); L = L.filter(l => { const k = l.s + "\u0000" + l.t; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  if (S.local && S.selected && N.has(S.selected)) {
+    const a = new Map();
+    for (const l of L) { (a.get(l.s) || a.set(l.s, []).get(l.s)).push(l.t); (a.get(l.t) || a.set(l.t, []).get(l.t)).push(l.s); }
+    const keep = new Set([S.selected]); let frontier = [S.selected];
+    for (let d = 0; d < S.depth; d++) {
+      const next = [];
+      for (const id of frontier) for (const m of a.get(id) || []) if (!keep.has(m)) { keep.add(m); next.push(m); }
+      frontier = next;
+    }
+    for (const id of [...N.keys()]) if (!keep.has(id)) N.delete(id);
+    L = L.filter(l => keep.has(l.s) && keep.has(l.t));
+  }
+  for (const l of L) { N.get(l.s).deg++; N.get(l.t).deg++; }
+  if (S.hideOrphans) for (const [id, n] of N) if (n.deg === 0 && id !== S.selected) N.delete(id);
+
+  nodes = [...N.values()]; nodeMap = N;
+  adj = new Map(nodes.map(n => [n.id, new Set()]));
+  links = L.map(l => ({ source: N.get(l.s), target: N.get(l.t), kind: l.kind }));
+  for (const l of links) { adj.get(l.source.id).add(l.target.id); adj.get(l.target.id).add(l.source.id); }
+
+  let i = 0;
+  const total = nodes.length;
+  for (const n of nodes) {
+    n.r = radius(n); n.fire = 0; n.vx = n.vy = n.vz = 0;
+    const p = posCache.get(n.id);
+    if (p) { n.x = p.x; n.y = p.y; n.z = p.z; }
+    // dendrites: fixed per note so the same neuron always looks the same
+    const R = rand(hashStr(n.id));
+    const k = n.kind === "note" ? Math.min(7, 2 + Math.round(Math.sqrt(n.deg) * 1.3)) : 0;
+    n.dend = Array.from({ length: k }, () => ({ a: R() * 6.2832, l: 1.6 + R() * 1.4, fa: (R() - 0.5) * 1.3, fl: 0.4 + R() * 0.4, fp: 0.45 + R() * 0.3 }));
+    n.wob = R() * 6.28;
+  }
+  for (const n of nodes) {
+    if (n.x !== undefined) continue;
+    let nb = null;
+    for (const m of adj.get(n.id)) { const o = N.get(m); if (o.x !== undefined) { nb = o; break; } }
+    if (nb) { n.x = nb.x + (Math.random() - .5) * 40; n.y = nb.y + (Math.random() - .5) * 40; n.z = nb.z + (Math.random() - .5) * 40; }
+    else { // fibonacci sphere
+      const t = (i + 0.5) / Math.max(1, total), ph = Math.acos(1 - 2 * t), th = i * 2.39996, r = 30 * Math.cbrt(total) * (0.6 + 0.4 * Math.random());
+      n.x = r * Math.sin(ph) * Math.cos(th); n.y = r * Math.cos(ph); n.z = r * Math.sin(ph) * Math.sin(th); i++;
+    }
+  }
+  colorNodes();
+  sim.init(); sim.reheat(reheat);
+  pulses.length = 0;
+  updateCount();
+  if (S.query) runSearch(S.query, false);
+}
+function radius(n) {
+  if (n.kind === "ghost") return 2.4;
+  if (n.kind === "tag") return 2.2 + Math.sqrt(n.deg) * 0.8;
+  if (n.kind === "folder") return 2.8 + Math.sqrt(n.deg) * 0.7;
+  return Math.min(2.6 + Math.sqrt(n.deg) * 1.35, 20);
+}
+function colorNodes() { for (const n of nodes) n.color = n.kind === "note" ? (groupColor.get(n.group) || CSS.dim) : CSS.dim; }
+
+const few = () => nodes.length <= 40;   // a young company: hold the notes closer and draw them bolder
+
+/* ---------- 3D force simulation ---------- */
+const sim = {
+  alpha: 0, alphaMin: 0.003, alphaDecay: 1 - Math.pow(0.003, 1 / 300), decay: 0.6, running: false, charge: -60,
+  init() {
+    this.charge = nodes.length > 900 ? -70 : -95;
+    for (const l of links) {
+      const ds = l.source.deg, dt = l.target.deg;
+      l.strength = 1 / Math.max(1, Math.min(ds, dt));
+      l.bias = ds / (ds + dt);
+      l.dist = l.kind === "tag" || l.kind === "folder" ? 30 : 36 + Math.min(34, Math.sqrt(ds + dt) * 2.2);
+    }
+  },
+  reheat(a) { this.alpha = Math.max(this.alpha, a); if (a > 0) this.running = true; },
+  tick() {
+    const a = this.alpha, ns = nodes, n = ns.length;
+    for (const l of links) {
+      const s = l.source, t = l.target;
+      let dx = t.x + t.vx - s.x - s.vx || 1e-6, dy = t.y + t.vy - s.y - s.vy || 1e-6, dz = t.z + t.vz - s.z - s.vz || 1e-6;
+      let d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      d = (d - l.dist) / d * a * l.strength;
+      dx *= d; dy *= d; dz *= d;
+      t.vx -= dx * l.bias; t.vy -= dy * l.bias; t.vz -= dz * l.bias;
+      s.vx += dx * (1 - l.bias); s.vy += dy * (1 - l.bias); s.vz += dz * (1 - l.bias);
+    }
+    // pairwise repulsion; past 1200 nodes look at every step-th pair and scale the push up to match
+    const step = Math.max(1, Math.ceil(n / 1200)), off = (Math.random() * step) | 0;
+    const k = this.charge * a * step, max2 = 520 * 520;
+    for (let i = 0; i < n; i++) {
+      const p = ns[i];
+      for (let j = i + 1 + (i + off) % step; j < n; j += step) {
+        const q = ns[j];
+        let dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > max2) continue;
+        if (d2 < 1e-4) { dx = Math.random() - .5; dy = Math.random() - .5; dz = Math.random() - .5; d2 = dx * dx + dy * dy + dz * dz; }
+        if (d2 < 30) d2 = Math.sqrt(30 * d2);
+        const w = k / d2;
+        p.vx += dx * w; p.vy += dy * w; p.vz += dz * w;
+        q.vx -= dx * w; q.vy -= dy * w; q.vz -= dz * w;
+      }
+    }
+    const g = (few() ? 0.16 : 0.03) * a;
+    for (const p of ns) {
+      p.vx -= p.x * g; p.vy -= p.y * g; p.vz -= p.z * g;
+      if (p.fx != null) { p.x = p.fx; p.y = p.fy; p.z = p.fz; p.vx = p.vy = p.vz = 0; continue; }
+      p.vx *= this.decay; p.vy *= this.decay; p.vz *= this.decay;
+      p.x += p.vx; p.y += p.vy; p.z += p.vz;
+    }
+    this.alpha += (0 - this.alpha) * this.alphaDecay;
+    if (this.alpha < this.alphaMin && !dragNode) { this.alpha = 0; this.running = false; if (pendingFit) { pendingFit = false; fit(true); } }
+  },
+};
+
+/* ---------- camera ---------- */
+// orbit camera around a target point; perspective with focal length F
+const cam = { yaw: 0.5, pitch: -0.32, zoom: 1, F: 1400, tx: 0, ty: 0, tz: 0, px: 0, py: 0 };
+let cY = 1, sY = 0, cP = 1, sP = 0;
+function camPrep() { cY = Math.cos(cam.yaw); sY = Math.sin(cam.yaw); cP = Math.cos(cam.pitch); sP = Math.sin(cam.pitch); }
+function project(n) {
+  const x = n.x - cam.tx, y = n.y - cam.ty, z = n.z - cam.tz;
+  const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
+  const y2 = y * cP - z1 * sP, z2 = y * sP + z1 * cP;
+  const den = cam.F + z2;
+  if (den < 60) { n.vis = false; return; }
+  const p = cam.F / den * cam.zoom;
+  n.sx = W / 2 + cam.px + x1 * p; n.sy = H / 2 + cam.py + y2 * p; n.sr = Math.max(0.6, n.r * p); n.cz = z2; n.ps = p; n.vis = true;
+}
+function unproject(sx, sy, cz) {
+  const p = cam.F / (cam.F + cz) * cam.zoom;
+  const x1 = (sx - W / 2 - cam.px) / p, y2 = (sy - H / 2 - cam.py) / p;
+  const y = y2 * cP + cz * sP, z1 = -y2 * sP + cz * cP;
+  return [x1 * cY - z1 * sY + cam.tx, y + cam.ty, x1 * sY + z1 * cY + cam.tz];
+}
+
+/* ---------- stars: three parallax layers of flat dots ---------- */
+let stars = [];
+function makeStars() {
+  const R = rand(7), count = Math.round(Math.min(900, W * H / 2600));
+  stars = Array.from({ length: count }, (_, i) => ({ u: R(), v: R(), layer: i % 3, s: R() < 0.08 ? 1.6 : R() < 0.4 ? 1.1 : 0.7, a: 0.18 + R() * 0.5, w: 0.4 + R() * 1.8, ph: R() * 6.28 }));
+}
+const PAR = [0.04, 0.09, 0.17];
+function drawStars(t) {
+  ctx.fillStyle = `rgb(${CSS.star})`;
+  const light = S.theme === "light";
+  for (const s of stars) {
+    const ox = cam.yaw * PAR[s.layer] * W * 0.5 + cam.px * PAR[s.layer] * 0.6, oy = cam.pitch * PAR[s.layer] * H * 0.5 + cam.py * PAR[s.layer] * 0.6;
+    const x = ((s.u * W + ox) % W + W) % W, y = ((s.v * H + oy) % H + H) % H;
+    const tw = REDUCED ? 1 : 0.55 + 0.45 * Math.sin(t * 0.001 * s.w + s.ph);
+    ctx.globalAlpha = s.a * tw * (light ? 0.45 : 1);
+    ctx.fillRect(x, y, s.s, s.s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- synapse pulses ---------- */
+const pulses = [];
+let waveId = 0;
+function spawn(from, to, o = {}) {
+  if (pulses.length > 420) return;
+  pulses.push({ a: from, b: to, t: 0, sp: o.sp || (0.012 + Math.random() * 0.01), strong: !!o.strong, depth: o.depth || 0, wave: o.wave || 0, color: o.color || null });
+}
+function fireWave(id) {
+  const n = nodeMap.get(id); if (!n) return;
+  const wave = ++waveId; n.fire = 1; n.waveSeen = wave;
+  for (const m of adj.get(id)) spawn(n, nodeMap.get(m), { strong: true, sp: 0.022, depth: 1, wave, color: n.color });
+}
+let ambientClock = 0, waveClock = 0;
+function stepPulses(dt) {
+  const f = dt / 16.7;
+  if (S.pulses && links.length && !REDUCED) {
+    ambientClock += dt;
+    const every = Math.max(30, 2400 / Math.sqrt(links.length));
+    while (ambientClock > every) {
+      ambientClock -= every;
+      const l = links[(Math.random() * links.length) | 0];
+      Math.random() < 0.5 ? spawn(l.source, l.target) : spawn(l.target, l.source);
+    }
+  }
+  if (S.selected && nodeMap.has(S.selected) && !REDUCED) {
+    waveClock += dt;
+    if (waveClock > 3200) { waveClock = 0; fireWave(S.selected); }
+  }
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.t += p.sp * f;
+    if (p.t >= 1) {
+      pulses.splice(i, 1);
+      const b = p.b;
+      if (!nodeMap.has(b.id)) continue;
+      b.fire = Math.max(b.fire, p.strong ? 1 - (p.depth - 1) * 0.35 : 0.45);
+      if (p.strong && p.depth < 2 && b.waveSeen !== p.wave) {
+        b.waveSeen = p.wave;
+        let sent = 0;
+        for (const m of adj.get(b.id)) {
+          const o = nodeMap.get(m);
+          if (o.waveSeen === p.wave || sent > 10) continue;
+          spawn(b, o, { strong: true, sp: 0.018, depth: p.depth + 1, wave: p.wave, color: p.color }); sent++;
+        }
+      }
+    }
+  }
+  for (const n of nodes) if (n.fire > 0) n.fire = Math.max(0, n.fire - 0.018 * f);
+}
+
+/* ---------- render ---------- */
+let pendingFit = false;
+function fitLater() { pendingFit = true; if (!sim.running) { pendingFit = false; fit(true); } }
+function focusSet() {
+  const id = S.hover || S.selected;
+  if (id && nodeMap.has(id)) return { ids: new Set([id, ...adj.get(id)]), center: id, strong: !!S.hover };
+  if (S.hoverGroup) return { ids: new Set(nodes.filter(n => n.group === S.hoverGroup).map(n => n.id)), center: null, strong: true };
+  if (S.matches) return { ids: S.matches, center: null, strong: true };
+  return null;
+}
+let zNear = -1, zFar = 1;
+const depthA = z => 1 - (few() ? 0.35 : 0.72) * Math.min(1, Math.max(0, (z - zNear) / (zFar - zNear || 1)));
+let order = [];
+
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = CSS.bg; ctx.fillRect(0, 0, W, H);
+  drawStars(t);
+  camPrep();
+  zNear = Infinity; zFar = -Infinity;
+  for (const n of nodes) { project(n); if (n.vis) { if (n.cz < zNear) zNear = n.cz; if (n.cz > zFar) zFar = n.cz; } }
+  const F = focusSet();
+  const E = CSS.edge;
+
+  // edges, bucketed by depth so each bucket is one stroke call
+  const B = 5, buckets = Array.from({ length: B }, () => []), hot = [];
+  for (const l of links) {
+    const s = l.source, u = l.target;
+    if (!s.vis || !u.vis) continue;
+    if (F && F.ids.has(s.id) && F.ids.has(u.id) && (!F.center || s.id === F.center || u.id === F.center)) { hot.push(l); continue; }
+    const da = (depthA(s.cz) + depthA(u.cz)) / 2;
+    buckets[Math.min(B - 1, Math.floor((1 - da) / (few() ? 0.35 : 0.72) * B))].push(l);
+  }
+  ctx.lineWidth = 0.7;
+  const base = F ? (F.strong ? 0.05 : 0.08) : few() ? 0.5 : 0.2;
+  for (let b = 0; b < B; b++) {
+    if (!buckets[b].length) continue;
+    ctx.beginPath();
+    for (const l of buckets[b]) { ctx.moveTo(l.source.sx, l.source.sy); ctx.lineTo(l.target.sx, l.target.sy); }
+    ctx.strokeStyle = `rgba(${E},${(base * (1 - b / B * 0.75)).toFixed(3)})`;
+    ctx.stroke();
+  }
+  if (hot.length) {
+    ctx.lineWidth = 1.1;
+    const c = F.center ? nodeMap.get(F.center).color : `rgba(${E},0.5)`;
+    ctx.strokeStyle = c; ctx.globalAlpha = F.center ? 0.7 : 1;
+    ctx.beginPath();
+    for (const l of hot) { ctx.moveTo(l.source.sx, l.source.sy); ctx.lineTo(l.target.sx, l.target.sy); }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  // pulses travelling along axons: a dot with a short straight tail
+  for (const p of pulses) {
+    const a = p.a, b = p.b;
+    if (!a.vis || !b.vis) continue;
+    const e = p.t, e0 = Math.max(0, p.t - (p.strong ? 0.16 : 0.1));
+    const x = a.sx + (b.sx - a.sx) * e, y = a.sy + (b.sy - a.sy) * e;
+    const x0 = a.sx + (b.sx - a.sx) * e0, y0 = a.sy + (b.sy - a.sy) * e0;
+    const da = depthA(a.cz + (b.cz - a.cz) * e);
+    const dimmed = F && !(F.ids.has(a.id) && F.ids.has(b.id)) && !p.strong;
+    const alpha = (p.strong ? 0.95 : 0.75) * da * (dimmed ? 0.3 : 1);
+    const col = p.strong && p.color ? p.color : CSS.pulse;
+    ctx.globalAlpha = alpha * 0.45; ctx.strokeStyle = col; ctx.lineWidth = p.strong ? 1.6 : 1;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke();
+    ctx.globalAlpha = alpha; ctx.fillStyle = col;
+    const r = (p.strong ? 2.2 : 1.6) * Math.max(0.7, (a.ps + b.ps) / 2);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // neurons, far to near
+  order = nodes.filter(n => n.vis).sort((a, b) => b.cz - a.cz);
+  const dimA = F ? (F.strong ? 0.12 : 0.28) : 1;
+  for (const n of order) {
+    const on = !F || F.ids.has(n.id);
+    const da = depthA(n.cz);
+    drawNeuron(n, (on ? 1 : dimA) * (0.28 + 0.72 * da), t);
+  }
+  const sel = S.selected && nodeMap.get(S.selected);
+  if (sel && sel.vis) {
+    ctx.globalAlpha = 1; ctx.lineWidth = 1.3; ctx.strokeStyle = CSS.ink;
+    ctx.beginPath(); ctx.arc(sel.sx, sel.sy, sel.sr + 5, 0, 6.2832); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  drawLabels(F);
+}
+
+function drawNeuron(n, alpha, t) {
+  const x = n.sx, y = n.sy, r = n.sr;
+  ctx.globalAlpha = alpha;
+  if (n.kind === "note") {
+    // dendrites: thin flat strokes, only when the soma is big enough to read
+    if (r > 2.2 && n.dend.length) {
+      const sway = REDUCED ? 0 : Math.sin(t * 0.0006 + n.wob) * 0.08;
+      ctx.strokeStyle = n.color; ctx.lineWidth = Math.max(0.5, Math.min(1.2, r * 0.16));
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.beginPath();
+      for (const d of n.dend) {
+        const a = d.a + sway, len = r * d.l + 2;
+        const ex = x + Math.cos(a) * (r + len), ey = y + Math.sin(a) * (r + len);
+        ctx.moveTo(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8); ctx.lineTo(ex, ey);
+        const bx = x + Math.cos(a) * (r + len * d.fp), by = y + Math.sin(a) * (r + len * d.fp), fa = a + d.fa, fl = len * d.fl;
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(fa) * fl, by + Math.sin(fa) * fl);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+    }
+    ctx.fillStyle = n.color; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    if (r > 4.5) { // nucleus
+      ctx.fillStyle = CSS.bg; ctx.globalAlpha = alpha * 0.55;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.32, 0, 6.2832); ctx.fill(); ctx.globalAlpha = alpha;
+    }
+  } else if (n.kind === "ghost") {
+    ctx.strokeStyle = CSS.dim; ctx.lineWidth = 0.8; ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+  } else if (n.kind === "tag") {
+    const q = r * 1.25; ctx.fillStyle = CSS.dim;
+    ctx.beginPath(); ctx.moveTo(x, y - q); ctx.lineTo(x + q, y); ctx.lineTo(x, y + q); ctx.lineTo(x - q, y); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.strokeStyle = CSS.ink; ctx.lineWidth = 1; ctx.strokeRect(x - r, y - r, r * 2, r * 2);
+  }
+  if (n.fire > 0.02) { // action potential: soma flashes, a thin ring travels out
+    ctx.globalAlpha = n.fire * 0.85; ctx.fillStyle = CSS.pulse;
+    ctx.beginPath(); ctx.arc(x, y, r * 0.75, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = n.fire * 0.7; ctx.strokeStyle = n.color || CSS.pulse; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, y, r + 2 + (1 - n.fire) * 16, 0, 6.2832); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawLabels(F) {
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const occupied = [];
+  const fits = (x, y, w, h) => { for (const o of occupied) if (x < o[0] + o[2] && x + w > o[0] && y < o[1] + o[3] && y + h > o[1]) return false; occupied.push([x, y, w, h]); return true; };
+  const cand = [];
+  for (const n of order) {
+    if (n.sx < -100 || n.sx > W + 100 || n.sy < -40 || n.sy > H + 40) continue;
+    const inF = F && F.ids.has(n.id);
+    const da = depthA(n.cz);
+    const show = inF ? true : F ? (!F.strong && n.sr > 8 && da > 0.6) : few() || (n.sr > 5.5 && da > 0.45) || (n.deg >= 14 && da > 0.5);
+    if (show) cand.push([(F && n.id === F.center ? 1e6 : 0) + (inF ? 1e5 : 0) + n.sr * 10 + da * 20, n, da]);
+  }
+  cand.sort((a, b) => b[0] - a[0]);
+  let shown = 0;
+  ctx.lineJoin = "round";
+  for (const [, n, da] of cand) {
+    if (shown > 200) break;
+    const big = F && n.id === F.center;
+    ctx.font = `${big ? 700 : n.deg >= 20 ? 600 : 500} ${big ? 13 : 11.5}px ${FONT}`;
+    let label = n.label; if (label.length > 28) label = label.slice(0, 27) + "…";
+    const w = ctx.measureText(label).width, y = n.sy + n.sr + 6;
+    if (!fits(n.sx - w / 2 - 2, y - 1, w + 4, 16)) continue;
+    ctx.globalAlpha = (F && !F.ids.has(n.id) ? 0.3 : 1) * (0.35 + 0.65 * da);
+    ctx.lineWidth = 3; ctx.strokeStyle = CSS.bg; ctx.strokeText(label, n.sx, y);
+    ctx.fillStyle = n.kind === "note" ? CSS.ink : CSS.dim; ctx.fillText(label, n.sx, y);
+    shown++;
+  }
+  ctx.globalAlpha = 1;
+}
+
+let last = performance.now(), idleUntil = 0, frames = 0;
+function frame(now) {
+  const dt = Math.min(64, now - last); last = now; frames++;
+  if (sim.running) sim.tick();
+  if (S.spin && !REDUCED && now > idleUntil && !dragNode && !orbiting) cam.yaw += 0.00011 * dt;
+  stepPulses(dt);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- view helpers ---------- */
+let anim = null;
+function animateCam(to, ms) {
+  if (!ms || REDUCED) { Object.assign(cam, to); return; }
+  const from = {}; for (const k in to) from[k] = cam[k];
+  const t0 = performance.now(); cancelAnimationFrame(anim);
+  const step = now => {
+    const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+    for (const k in to) cam[k] = from[k] + (to[k] - from[k]) * e;
+    if (p < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+function fit(animate = true) {
+  if (!nodes.length) return;
+  let cx = 0, cy = 0, cz = 0;
+  for (const n of nodes) { cx += n.x; cy += n.y; cz += n.z; }
+  cx /= nodes.length; cy /= nodes.length; cz /= nodes.length;
+  const d = nodes.map(n => Math.hypot(n.x - cx, n.y - cy, n.z - cz)).sort((a, b) => a - b);
+  const R = Math.max(40, d[Math.floor(d.length * 0.93)] || d[d.length - 1]);
+  const F = Math.max(600, R * 3);
+  const padL = W > 760 ? 260 : 16, padR = cardOpen() && W > 760 ? 390 : 24, padT = 70, padB = 80;
+  const aw = Math.max(120, W - padL - padR), ah = Math.max(120, H - padT - padB);
+  const zoom = Math.min(aw, ah) / 2 / (R * 1.18);
+  animateCam({ tx: cx, ty: cy, tz: cz, F, zoom: Math.min(zoom, few() ? 4 : 3), px: (padL - padR) / 2, py: (padT - padB) / 2 }, animate ? 600 : 0);
+}
+function centerOn(n, zoomMul = 1) {
+  const padR = cardOpen() && W > 760 ? 390 : 0;
+  animateCam({ tx: n.x, ty: n.y, tz: n.z, px: -padR / 2, py: 0, zoom: Math.min(4, Math.max(cam.zoom, 1.2) * zoomMul) }, 650);
+}
+
+/* ---------- pointer ---------- */
+const tip = document.getElementById("tip");
+let dragNode = null, orbiting = null, panning = null, downAt = null, moved = 0, dragCz = 0;
+function hit(sx, sy) {
+  // closest centre wins; depth only breaks near-ties, so a small far node is still reachable
+  let best = null, bs = Infinity;
+  for (const n of nodes) {
+    if (!n.vis) continue;
+    const d = Math.hypot(n.sx - sx, n.sy - sy);
+    if (d > n.sr + 5) continue;
+    const sc = d + (n.cz - zNear) / (zFar - zNear || 1) * 1.5;
+    if (sc < bs) { bs = sc; best = n; }
+  }
+  return best;
+}
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  downAt = [e.clientX, e.clientY]; moved = 0; idleUntil = performance.now() + 5000;
+  const n = hit(e.clientX, e.clientY);
+  if (n) { dragNode = n; dragCz = n.cz; }
+  else if (e.shiftKey || e.button === 2 || e.button === 1) panning = { x: e.clientX - cam.px, y: e.clientY - cam.py };
+  else orbiting = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch };
+  cv.classList.add("dragging");
+});
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("pointermove", e => {
+  if (downAt) moved = Math.max(moved, Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]));
+  if (dragNode) {
+    if (moved > 3) {
+      camPrep();
+      const [x, y, z] = unproject(e.clientX, e.clientY, dragCz);
+      dragNode.fx = x; dragNode.fy = y; dragNode.fz = z;
+      sim.alpha = Math.max(sim.alpha, 0.2); sim.running = true;
+    }
+    idleUntil = performance.now() + 5000;
+    return;
+  }
+  if (orbiting) {
+    cam.yaw = orbiting.yaw + (e.clientX - orbiting.x) * 0.006;
+    cam.pitch = Math.max(-1.45, Math.min(1.45, orbiting.pitch + (e.clientY - orbiting.y) * 0.006));
+    idleUntil = performance.now() + 5000; return;
+  }
+  if (panning) { cam.px = e.clientX - panning.x; cam.py = e.clientY - panning.y; idleUntil = performance.now() + 5000; return; }
+  const n = hit(e.clientX, e.clientY);
+  const id = n ? n.id : null;
+  if (id !== S.hover) { S.hover = id; cv.classList.toggle("on-node", !!n); }
+  if (n) {
+    idleUntil = performance.now() + 2500;
+    tip.style.display = "block"; tip.replaceChildren();
+    const b = document.createElement("b"); b.textContent = n.kind === "note" ? n.note.title : n.label;
+    const s = document.createElement("span");
+    s.textContent = n.kind === "note" ? `${n.note.id} · 연결 ${n.deg}` : n.kind === "ghost" ? "아직 없는 노트 · 링크 " + n.deg : n.kind === "tag" ? "태그 · 노트 " + n.deg : "폴더";
+    tip.append(b, s);
+    tip.style.left = Math.min(e.clientX + 14, W - tip.offsetWidth - 8) + "px"; tip.style.top = (e.clientY + 16) + "px";
+  } else tip.style.display = "none";
+});
+function endPointer() {
+  cv.classList.remove("dragging");
+  if (dragNode) {
+    const n = dragNode; dragNode = null;
+    n.fx = n.fy = n.fz = null;
+    if (moved <= 3) select(n.id);
+  } else if ((orbiting || panning) && moved <= 3) select(null);
+  orbiting = panning = null; downAt = null;
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("pointerleave", () => { if (!dragNode && !orbiting && !panning) { S.hover = null; tip.style.display = "none"; } });
+cv.addEventListener("dblclick", e => { const n = hit(e.clientX, e.clientY); if (n) centerOn(n, 1.6); });
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016));
+  const z = Math.min(12, Math.max(0.08, cam.zoom * f)), r = z / cam.zoom;
+  // keep the point under the cursor in place
+  const ox = e.clientX - W / 2, oy = e.clientY - H / 2;
+  cam.px = ox - (ox - cam.px) * r; cam.py = oy - (oy - cam.py) * r; cam.zoom = z;
+  idleUntil = performance.now() + 4000;
+}, { passive: false });
+
+/* ---------- selection & card ---------- */
+const $ = id => document.getElementById(id);
+const card = $("card");
+const cardOpen = () => card.classList.contains("open");
+function select(id, opts = {}) {
+  S.selected = id;
+  const wasLocal = S.local;
+  if (!id && S.local) S.local = false;
+  $("tLocal").disabled = !id; $("localRow").setAttribute("aria-disabled", String(!id));
+  $("tLocal").checked = S.local; $("cLocal").setAttribute("aria-pressed", String(S.local));
+  if (!id) { card.classList.remove("open"); if (wasLocal) { buildGraph(0.5); fitLater(); } return; }
+  if (S.local) { buildGraph(0.6); fitLater(); }
+  else if (!nodeMap.has(id) && noteById.has(id)) {
+    S.hidden.clear(); S.tagFilter = ""; $("tagFilter").value = ""; S.hideOrphans = false; $("tOrph").checked = false;
+    renderLegend(); buildGraph(0.3);
+  }
+  fillCard(id);
+  waveClock = 0; fireWave(id);
+  const n = nodeMap.get(id);
+  if (n && opts.center) centerOn(n);
+  idleUntil = performance.now() + 6000;
+}
+function linkItem(targetId, dir) {
+  const li = document.createElement("li"), b = document.createElement("button");
+  const dot = document.createElement("span"); dot.className = "dot";
+  const nm = document.createElement("span"); nm.className = "nm";
+  const note = noteById.get(targetId);
+  if (note) { dot.style.background = groupColor.get(groupOf(note, S.colorMode)) || CSS.dim; nm.textContent = note.title; b.title = note.id; b.onclick = () => select(targetId, { center: true }); }
+  else { dot.classList.add("ghost"); nm.textContent = targetId.replace(/^\?/, ""); b.title = "아직 없는 노트"; b.disabled = true; b.style.cursor = "default"; }
+  b.append(dot, nm);
+  if (dir) { const d = document.createElement("span"); d.className = "dir"; d.textContent = dir; b.append(d); }
+  li.append(b); return li;
+}
+function emptyLi(t) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t; return li; }
+function fillCard(id) {
+  const note = noteById.get(id);
+  card.classList.add("open");
+  card.querySelector(".scroll").scrollTop = 0;
+  if (!note) {
+    const n = nodeMap.get(id);
+    $("cDot").style.background = "transparent"; $("cDot").style.border = "1px solid " + CSS.dim;
+    $("cPath").textContent = n.kind === "ghost" ? "아직 없는 노트" : n.kind === "tag" ? "태그" : "폴더 · " + n.path;
+    $("cTitle").textContent = n.label; $("cMeta").textContent = "연결 " + n.deg;
+    $("sPrev").hidden = true; $("sTags").hidden = true;
+    const from = [...adj.get(id)].filter(x => noteById.has(x));
+    $("cOut").replaceChildren(); $("cOutN").textContent = "";
+    $("cIn").replaceChildren(...(from.length ? from.map(x => linkItem(x)) : [emptyLi("없음")])); $("cInN").textContent = from.length;
+    return;
+  }
+  $("cDot").style.border = "0"; $("cDot").style.background = groupColor.get(groupOf(note, S.colorMode)) || CSS.dim;
+  $("cPath").textContent = note.id; $("cTitle").textContent = note.title;
+  const d = new Date(note.mtime * 1000);
+  $("cMeta").replaceChildren(...[`단어 ${note.words.toLocaleString()}`, `수정 ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`].map(t => { const s = document.createElement("span"); s.textContent = t; return s; }));
+  $("sPrev").hidden = !note.preview; $("cPrev").textContent = note.preview;
+  $("sTags").hidden = !note.tags.length;
+  $("cTags").replaceChildren(...note.tags.map(t => { const b = document.createElement("button"); b.textContent = "#" + t; b.title = "이 태그로 거르기"; b.onclick = () => setTagFilter(t); return b; }));
+  const outs = [...new Map(outLinks.get(id).map(l => [l.t, l])).keys()];
+  const ins = [...new Set(inLinks.get(id).map(l => l.s))];
+  $("cOutN").textContent = outs.length; $("cInN").textContent = ins.length;
+  $("cOut").replaceChildren(...(outs.length ? outs.map(t => linkItem(t, t.startsWith("?") ? "없음" : "")) : [emptyLi("가리키는 노트가 없습니다")]));
+  $("cIn").replaceChildren(...(ins.length ? ins.map(s => linkItem(s)) : [emptyLi("이 노트를 가리키는 노트가 없습니다")]));
+}
+$("cardClose").onclick = () => select(null);
+$("cCenter").onclick = () => { const n = nodeMap.get(S.selected); if (n) centerOn(n); };
+$("cCopy").onclick = async () => { try { await navigator.clipboard.writeText(S.selected); $("cCopy").textContent = "복사했습니다"; setTimeout(() => $("cCopy").textContent = "경로 복사", 1200); } catch { } };
+function setLocal(on) {
+  if (!S.selected) return;
+  S.local = on; $("tLocal").checked = on; $("cLocal").setAttribute("aria-pressed", String(on));
+  buildGraph(0.6); fitLater();
+  setTimeout(() => fireWave(S.selected), 300);
+}
+$("cLocal").onclick = () => setLocal(!S.local);
+$("tLocal").onchange = e => setLocal(e.target.checked);
+$("depth").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.depth = +b.dataset.v;
+  for (const x of $("depth").children) x.setAttribute("aria-pressed", String(x === b));
+  if (S.local) { buildGraph(0.5); fitLater(); }
+};
+
+/* ---------- search ---------- */
+const q = $("q"), results = $("results");
+let resList = [], resIdx = 0;
+function runSearch(text, openList = true) {
+  S.query = text.trim();
+  if (!S.query) { S.matches = null; results.classList.remove("open"); return; }
+  const s = S.query.toLowerCase();
+  const scored = [];
+  if (s.startsWith("#")) {
+    const t = s.slice(1);
+    for (const n of NOTES) if (n.tags.some(x => x.toLowerCase().includes(t))) scored.push([n.tags.some(x => x.toLowerCase() === t) ? 0 : 1, n]);
+  } else {
+    for (const n of NOTES) {
+      const ti = n.title.toLowerCase(), nm = n.name.toLowerCase(), p = n.id.toLowerCase();
+      let sc = null;
+      if (ti === s || nm === s) sc = 0; else if (ti.startsWith(s) || nm.startsWith(s)) sc = 1;
+      else if (ti.includes(s) || nm.includes(s)) sc = 2; else if ((n.aliases || []).some(a => a.toLowerCase().includes(s))) sc = 2.5;
+      else if (p.includes(s)) sc = 3;
+      if (sc !== null) scored.push([sc, n]);
+    }
+  }
+  scored.sort((a, b) => a[0] - b[0] || (inLinks.get(b[1].id).length - inLinks.get(a[1].id).length));
+  resList = scored.map(x => x[1]);
+  S.matches = new Set(resList.map(n => n.id).filter(id => nodeMap.has(id)));
+  resIdx = 0;
+  if (openList) renderResults();
+}
+function renderResults() {
+  results.replaceChildren();
+  if (!resList.length) { const d = document.createElement("div"); d.className = "none"; d.textContent = `"${S.query}"와 맞는 노트가 없습니다`; results.append(d); }
+  resList.slice(0, 40).forEach((n, i) => {
+    const b = document.createElement("button"); b.setAttribute("role", "option");
+    if (i === resIdx) b.classList.add("active");
+    const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = groupColor.get(groupOf(n, S.colorMode)) || CSS.dim;
+    const t = document.createElement("span"); t.className = "t"; t.textContent = n.title;
+    const p = document.createElement("span"); p.className = "p"; p.textContent = n.id;
+    b.append(dot, t, p);
+    b.onmousedown = ev => ev.preventDefault();
+    b.onclick = () => pick(n);
+    results.append(b);
+  });
+  results.classList.add("open");
+}
+function pick(n) { results.classList.remove("open"); q.blur(); select(n.id, { center: true }); }
+q.addEventListener("input", () => runSearch(q.value));
+q.addEventListener("focus", () => { if (S.query) renderResults(); });
+q.addEventListener("blur", () => setTimeout(() => results.classList.remove("open"), 120));
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); resIdx = Math.max(0, Math.min(resList.length - 1, resIdx + (e.key === "ArrowDown" ? 1 : -1))); renderResults(); results.querySelector(".active")?.scrollIntoView({ block: "nearest" }); }
+  else if (e.key === "Enter" && resList[resIdx]) pick(resList[resIdx]);
+  else if (e.key === "Escape") { q.value = ""; runSearch(""); q.blur(); }
+});
+addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea")) return;
+  if (e.key === "/") { e.preventDefault(); q.focus(); q.select(); }
+  else if (e.key === "Escape") select(null);
+  else if (e.key === "f" || e.key === "F") fit();
+});
+
+/* ---------- legend bar ---------- */
+const LEGEND_TITLE = { project: "부서", top: "폴더", tag: "많이 쓴 태그" };
+function renderLegend() {
+  const bar = $("bar"), marks = $("marks");
+  bar.replaceChildren(); marks.replaceChildren();
+  $("legendTitle").textContent = LEGEND_TITLE[S.colorMode];
+  for (const g of GROUPS) {
+    const b = document.createElement("button");
+    b.style.flex = g.count + " 1 0"; b.style.background = g.color; b.style.borderColor = g.color;
+    b.title = `${g.key} · 노트 ${g.count}`; b.setAttribute("aria-label", `${g.key} 노트 ${g.count}개, ${S.hidden.has(g.key) ? "숨김" : "보임"}`);
+    b.dataset.key = g.key;
+    if (S.hidden.has(g.key)) b.classList.add("off");
+    b.onclick = e => {
+      if (e.shiftKey) {
+        const solo = S.hidden.size === GROUPS.length - 1 && !S.hidden.has(g.key);
+        S.hidden = solo ? new Set() : new Set(GROUPS.map(x => x.key).filter(k => k !== g.key));
+      } else S.hidden.has(g.key) ? S.hidden.delete(g.key) : S.hidden.add(g.key);
+      renderLegend(); buildGraph(0.5); fitLater();
+    };
+    b.onmouseenter = () => { if (!S.hidden.has(g.key)) S.hoverGroup = g.key; };
+    b.onmouseleave = () => { S.hoverGroup = null; };
+    bar.append(b);
+  }
+  $("legendReset").hidden = !S.hidden.size;
+  requestAnimationFrame(() => {
+    const bw = bar.getBoundingClientRect();
+    let lastEnd = -Infinity;
+    for (const b of bar.children) {
+      const r = b.getBoundingClientRect(), x = r.left - bw.left;
+      if (r.width < 46 || x < lastEnd + 8) continue;
+      const g = GROUPS.find(g => g.key === b.dataset.key);
+      const s = document.createElement("span");
+      s.style.left = x + "px"; s.style.maxWidth = (r.width + 30) + "px";
+      s.textContent = g.key; const i = document.createElement("i"); i.textContent = g.count; s.append(i);
+      if (S.hidden.has(g.key)) s.classList.add("off");
+      marks.append(s);
+      lastEnd = x + Math.min(s.offsetWidth, r.width + 30);
+    }
+  });
+}
+$("legendReset").onclick = () => { S.hidden.clear(); renderLegend(); buildGraph(0.5); fitLater(); };
+
+/* ---------- controls ---------- */
+function updateCount() {
+  const notesShown = nodes.filter(n => n.kind === "note").length;
+  const realShown = links.filter(l => l.kind === "note").length;
+  const full = notesShown === NOTES.length && !S.local;
+  $("count").textContent = full ? `노트 ${NOTES.length.toLocaleString()} · 연결 ${realLinkCount.toLocaleString()}`
+    : `노트 ${notesShown.toLocaleString()} / ${NOTES.length.toLocaleString()} · 연결 ${realShown.toLocaleString()}`;
+}
+$("colorMode").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.colorMode = b.dataset.v; S.hidden.clear();
+  for (const x of $("colorMode").children) x.setAttribute("aria-pressed", String(x === b));
+  computeGroups(); renderLegend(); buildGraph(0.1);
+  if (S.selected) fillCard(S.selected);
+};
+const toggle = (id, key) => $(id).onchange = e => { S[key] = e.target.checked; buildGraph(0.6); fitLater(); };
+toggle("tOrph", "hideOrphans"); toggle("tGhost", "showGhosts"); toggle("tTags", "showTags"); toggle("tFolders", "showFolders");
+$("tFolders").checked = S.showFolders; $("tSpin").checked = S.spin; $("tPulse").checked = S.pulses;
+$("tSpin").onchange = e => { S.spin = e.target.checked; };
+$("tPulse").onchange = e => { S.pulses = e.target.checked; if (!S.pulses) pulses.length = 0; };
+function setTagFilter(t) { S.tagFilter = t; $("tagFilter").value = t; buildGraph(0.6); fitLater(); }
+$("tagFilter").onchange = e => setTagFilter(e.target.value);
+for (const t of DATA.tags.filter(t => t.count >= (NOTES.length > 200 ? 3 : 1))) { const o = document.createElement("option"); o.value = t.name; o.textContent = `#${t.name}  (${t.count})`; $("tagFilter").append(o); }
+if (!DATA.tags.length) { $("colorMode").querySelector("[data-v=tag]").remove(); $("tTags").closest(".row").hidden = true; $("tagRow").hidden = true; }
+if (!DATA.ghosts.length) $("tGhost").closest(".row").hidden = true;
+if (!HAS_DEPTS) $("colorMode").querySelector("[data-v=project]").remove();
+for (const x of $("colorMode").children) x.setAttribute("aria-pressed", String(x.dataset.v === S.colorMode));
+if ($("colorMode").children.length < 2) $("colorMode").parentElement.remove();
+$("fit").onclick = () => fit();
+function applyTheme() {
+  document.documentElement.dataset.theme = S.theme;
+  $("theme").textContent = S.theme === "dark" ? "밝게" : "어둡게";
+  readCss(); computeGroups(); colorNodes(); renderLegend();
+  if (S.selected) fillCard(S.selected);
+}
+$("theme").onclick = () => { S.theme = S.theme === "dark" ? "light" : "dark"; store("theme", S.theme); applyTheme(); };
+
+/* ---------- boot ---------- */
+$("vaultName").textContent = DATA.vault;
+document.title = DATA.vault + " 시냅스 지도";
+addEventListener("resize", () => { resize(); makeStars(); renderLegend(); if (innerWidth < 760) $("controls").open = false; });
+resize(); makeStars();
+if (innerWidth < 760) $("controls").open = false;
+applyTheme();
+buildGraph(1);
+for (const t0 = performance.now(); sim.running && performance.now() - t0 < 900;) sim.tick();   // settle before the first frame
+fit(false);
+fitLater();
+requestAnimationFrame(t => { last = t; frame(t); });
+
+// for automated checks
+window.__graph = {
+  get nodes() { return nodes.length; }, get links() { return links.length; },
+  get pulses() { return pulses.length; }, get frames() { return frames; },
+  notes: NOTES.length, realLinks: realLinkCount,
+  state: S, cam, select, fit,
+  search: v => { q.value = v; runSearch(v); return resList.map(n => n.id); },
+  screenOf(id) { const n = nodeMap.get(id); return n && n.vis ? [n.sx, n.sy] : null; },
+  get settled() { return !sim.running; },
+};
+</script>
+</body>
+</html>
