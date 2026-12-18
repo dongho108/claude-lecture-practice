@@ -72,7 +72,7 @@ tools: Read, Write
 - office_dept 는 부서 이름과 글자 하나까지 똑같아야 한다. 현황판이 이 값으로 방을 나눈다.
 - description 은 "<부서이름> 직원." 으로 시작한다. 다른 부서 일에 잘못 불려 가지 않게 하려는 것이다.
 - 직원 파일을 쓰면 몇 초 안에 현황판에 새 방이 생기고 직원이 출근한다.
-- (Codex) 직원 원본은 Codex에서도 .claude/agents/<name>.md 로 같다. 다 쓴 다음 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/<name>.toml)을 만든다. tools 줄은 Codex에서 쓰이지 않는다.
+- (Codex) 직원 원본은 Codex에서도 .claude/agents/<name>.md 로 같다. 다 쓴 다음 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/<name>.toml)을 만든다. 이 명령은 샌드박스 밖에서 돌리도록 승인을 요청한다. Codex 샌드박스가 .codex/ 쓰기를 막기 때문이다. tools 줄은 Codex에서 쓰이지 않는다.
 
 ## 5단계: 회사 명부에 올리기
 - office/회사규칙.md 의 부서 목록 표에 한 줄을 더한다: | 부서이름 | projects/부서이름/ | 맡은 주제 | 직원 수 |

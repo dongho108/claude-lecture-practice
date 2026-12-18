@@ -91,7 +91,7 @@
 <header>
   <div class="logo">
     <div class="coin">★</div>
-    <div><h1 id="coName">나만의 AI 오피스</h1><small>클로드 코드 직원들이 지금 하는 일을 실시간으로 보여줍니다</small></div>
+    <div><h1 id="coName">나만의 AI 오피스</h1><small id="tagline">클로드 코드 직원들이 지금 하는 일을 실시간으로 보여줍니다</small></div>
   </div>
   <div id="mode" class="mode wait">연결 기다리는 중</div>
   <div class="stats">
@@ -111,7 +111,7 @@
     <div id="demoBanner">데모 모드: 진짜 직원이 아니라 미리 짜 둔 가짜 움직임입니다</div>
     <div id="hint">
       <b>아직 출근 기록이 없어요.</b><br>
-      오피스를 연 폴더에서 클로드 코드를 켜고 말로 시켜 보세요. 예: <b>블로그 만드는 프로젝트 시작할래</b><br>
+      <span id="hintHow">오피스를 연 폴더에서 클로드 코드를 켜고 말로 시켜 보세요.</span> 예: <b>블로그 만드는 프로젝트 시작할래</b><br>
       부서와 직원이 생기고, 직원이 일을 시작하면 이 화면이 저절로 움직입니다.<br>
       <small>이 파일은 office 폴더 안에 그대로 두어야 출근 기록을 읽을 수 있어요.</small>
       <div class="row"><button id="btnDemo2">데모 먼저 보기</button></div>
@@ -138,6 +138,27 @@
    ===================================================================== */
 const BOSS = {id:"main", name:"팀장 클로드", role:"팀장", dept:"",
   look:{hair:"#2b2420", skin:"#f1c7a1", shirt:"#d97757", pants:"#3a3150", style:"short", tie:"#7a2e1e"}};
+
+// 화면 문구. 기본은 클로드 코드용이고, Codex에서 쓰면 출근기록기가 명부에 app:"codex" 를 적어 주어 중립 문구로 바뀐다.
+const WORDS = {
+  claude:{bossName:BOSS.name, bossRole:BOSS.role,
+    tagline:document.getElementById("tagline").textContent, hintHow:document.getElementById("hintHow").textContent,
+    waiting:"클로드 코드 창에서 허락을 기다려요",
+    empty:"아직 부서가 없어요. 클로드 코드에 새 주제를 말로 시키면 부서와 직원이 생겨요. 예: 블로그 만드는 프로젝트 시작할래"},
+  codex:{bossName:"팀장", bossRole:"",
+    tagline:"AI 직원들이 지금 하는 일을 실시간으로 보여줍니다", hintHow:"오피스를 연 폴더에서 팀장에게 말로 시켜 보세요.",
+    waiting:"작업 창에서 허락을 기다려요",
+    empty:"아직 부서가 없어요. 팀장에게 새 주제를 말로 시키면 부서와 직원이 생겨요. 예: 블로그 만드는 프로젝트 시작할래"},
+};
+let words = WORDS.claude;
+function setApp(app){
+  const w = app==="codex" ? WORDS.codex : WORDS.claude;
+  if (w===words) return;
+  words = w; BOSS.name = w.bossName; BOSS.role = w.bossRole;
+  document.getElementById("tagline").textContent = w.tagline;
+  document.getElementById("hintHow").textContent = w.hintHow;
+  if (boss){ boss.name = w.bossName; boss.role = w.bossRole; buildRoster(); }
+}
 
 // 샘플 부서(재테크부) 직원 생김새. 명부에 없는 직원은 이름으로 생김새를 정한다.
 const LOOKS = {
@@ -625,6 +646,7 @@ const ticker = [];
 function base(p){ if(!p) return ""; const s=String(p).split(/[\\/]/); return s[s.length-1]; }
 function host(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return "웹페이지"; } }
 function cut(s,n){ s=String(s||"").replace(/\s+/g," ").trim(); return s.length>n ? s.slice(0,n-1)+"…" : s; }
+const isSpawn = name => /spawn_agent$/.test(String(name||""));
 function toolLabel(name, inp){
   inp = inp||{};
   switch(name){
@@ -638,8 +660,11 @@ function toolLabel(name, inp){
     case "Skill": return "스킬 사용: "+(inp.skill||inp.name||"");
     case "TodoWrite": case "TaskCreate": case "TaskUpdate": return "할 일 정리";
     case "Agent": case "Task": return "지시: "+(byId[inp.subagent_type]?.name||inp.subagent_type||"직원");
-    case "spawn_agent": { const k=inp.agent_type||inp.subagent_type; return "지시: "+(byId[k]?.name||k||"직원"); } // Codex
   }
+  // Codex 도구. 앞에 collaboration 같은 묶음 이름이 붙어 온다.
+  if (isSpawn(name)){ const k=inp.agent_type||inp.subagent_type; return "지시: "+(byId[k]?.name||k||"직원"); }
+  if (/wait_agent$/.test(name)) return "직원을 기다리는 중";
+  if (name==="apply_patch"){ const m=/\*\*\* (Add|Update|Delete) File: (.+)/.exec(inp.command||""); return m ? (m[1]==="Add"?"작성: ":"수정: ")+base(m[2].trim()) : "파일 수정"; }
   if (String(name).startsWith("mcp__")) return "커넥터: "+String(name).split("__")[1];
   return "도구: "+name;
 }
@@ -666,8 +691,9 @@ function handle(id, e, t){
       a.state="working"; a.tools++; bumpTool(a);
       let inp=e.tool_input||{};
       // Codex는 직원을 spawn_agent 로 부른다. 클로드 코드의 Agent 와 같은 모양으로 맞춘다.
-      if (e.tool_name==="spawn_agent") inp={subagent_type:inp.agent_type, description:cut(inp.message||"",60)};
-      if ((e.tool_name==="Agent"||e.tool_name==="Task"||e.tool_name==="spawn_agent") && byId[inp.subagent_type]){
+      // message 가 암호문처럼 띄어쓰기 없이 길면 task_name 을 대신 쓴다.
+      if (isSpawn(e.tool_name)) inp={subagent_type:inp.agent_type, description:/^\S{40,}$/.test(inp.message||"") ? inp.task_name : cut(inp.message,60)};
+      if ((e.tool_name==="Agent"||e.tool_name==="Task"||isSpawn(e.tool_name)) && byId[inp.subagent_type]){
         const s=byId[inp.subagent_type]; s.state="called"; s.lastEventAt=Date.now(); s.pending=inp.description||""; s.say("출근 중: "+cut(inp.description||"새 업무",24));
         a.say("지시: "+s.name+"에게 "+cut(inp.description,20)); log(a, s.name+"에게 일을 맡겼어요: "+cut(inp.description,50));
       } else { a.say(toolLabel(e.tool_name,inp)); log(a,toolLabel(e.tool_name,inp)); }
@@ -681,7 +707,7 @@ function handle(id, e, t){
   // 직원
   if (ev==="SubagentStart"){ a.state="working"; a.tools=0; a.say(a.pending? "업무: "+cut(a.pending,30) : "업무 시작"); fx.text(a.x,a.y-24,"출근!","#5be08c"); log(a,"출근해서 일을 시작했어요","#5be08c"); return; }
   if (ev==="PreToolUse"){ if(a.state!=="error") a.state="working"; a.tools++; bumpTool(a); const l=toolLabel(e.tool_name,e.tool_input); a.say(l); log(a,l); return; }
-  if (ev==="PermissionRequest"){ a.state="waiting"; a.say("허락 기다리는 중: "+toolLabel(e.tool_name,e.tool_input)); log(a,"클로드 코드 창에서 허락을 기다려요","#ffb347"); return; }
+  if (ev==="PermissionRequest"){ a.state="waiting"; a.say("허락 기다리는 중: "+toolLabel(e.tool_name,e.tool_input)); log(a,words.waiting,"#ffb347"); return; }
   if (ev==="PostToolUseFailure"){ a.state="error"; a.errorUntil=performance.now()+4000; a.say("실패: "+toolLabel(e.tool_name,e.tool_input)); fx.smoke(a.x,a.y-16); log(a,"도구가 실패했어요: "+toolLabel(e.tool_name,e.tool_input),"#ff5d6c"); return; }
   if (ev==="SubagentStop"){ a.state="done"; a.deliver=true; a.pending="";
     const msg = String(e.last_assistant_message||"").trim(); a.lastMsg=msg;
@@ -709,6 +735,7 @@ function loadCompany(){
   const s=document.createElement("script");
   s.src=`state/_company.js?_=${Date.now()}`;
   s.onload=()=>{ s.remove(); const c=window.__company; if(!c) return;
+    setApp(c.app);
     const sig=JSON.stringify([c.name,c.staff]); if (sig===liveSig) return;
     const celebrate = liveSig!==null; liveSig=sig; liveCompany=c;
     if (!demo) applyCompany(c,{celebrate}); };
@@ -1012,7 +1039,7 @@ function buildRoster(){
     }
   }
   if (!staff.length){ const p=document.createElement("p"); p.className="empty";
-    p.textContent="아직 부서가 없어요. 클로드 코드에 새 주제를 말로 시키면 부서와 직원이 생겨요. 예: 블로그 만드는 프로젝트 시작할래"; rosterEl.appendChild(p); }
+    p.textContent=words.empty; rosterEl.appendChild(p); }
 }
 
 /* 명부(회사 구성)를 받아 도면, 직원, 옆 패널을 다시 만든다.

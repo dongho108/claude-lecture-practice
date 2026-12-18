@@ -31,6 +31,7 @@ mkdir -p projects && cp -Rn "${CLAUDE_PLUGIN_ROOT}/templates/wiki/." . && touch 
 mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office/오피스.html && touch office/state/.gitkeep
 ```
 - 이 폴더가 git 저장소면 .gitignore 에 `office/state/*.js` 한 줄을 더한다 (이미 있으면 건너뜀). 출근 기록은 1초마다 바뀌는 임시 파일이라 커밋하지 않는다.
+- (Codex) `[ -f office/state/_company.js ] || printf 'window.__company={"t":0,"app":"codex","name":"%s","staff":[]};\n' "회사이름" > office/state/_company.js` 를 돌린다. 훅을 허락하기 전에도 현황판이 Codex용 문구로 열린다.
 - office/state 폴더가 있어야 출근기록기가 움직인다. 이 폴더가 없는 다른 프로젝트에서는 아무것도 기록하지 않는다.
 
 ## 4단계: 회사 규칙 쓰기
@@ -49,7 +50,7 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 
 - 이 줄이 있어서 다음부터 클로드 코드를 켤 때마다 팀장이 회사 규칙을 읽는다.
 - (Codex) Codex는 CLAUDE.md 대신 AGENTS.md 를 읽는다. 맨 위 AGENTS.md 가 없으면 `cp -n "${CLAUDE_PLUGIN_ROOT}/templates/codex/AGENTS.md" AGENTS.md` 로 깐다. 이미 있으면 원래 내용은 두고, 그 템플릿 내용을 맨 끝에 붙인다(이미 붙어 있으면 건너뜀).
-- (Codex) .claude/agents/ 에 직원 파일이 있으면 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/)을 만든다.
+- (Codex) .claude/agents/ 에 직원 파일이 있으면 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/)을 만든다. 이 명령은 샌드박스 밖에서 돌리도록 승인을 요청한다. Codex 샌드박스가 .codex/ 쓰기를 막기 때문이다.
 
 ## 6단계: 직원 허락 창 줄이기 (사용자에게 한 번 묻기)
 - (Codex) 이 단계는 클로드 코드 설정이라 건너뛴다. Codex의 허락은 Codex 승인 설정을 따른다.
