@@ -4,6 +4,8 @@
 # 찾은 값은 화면에 찍지 않고 파일과 줄 번호만 알려 준다. 커밋이나 푸시는 하지 않는다.
 # 사용: 회사 폴더에서 perl <플러그인 폴더>/scripts/save-check.pl [--all]
 #   그냥 쓰면 새로 바뀐 것과 아직 올리지 않은 커밋만, --all 이면 모든 파일과 모든 커밋을 본다 (GitHub에 처음 올릴 때).
+#   --range A..B 이면 그 사이 커밋에서 더해진 것만 본다 (브랜치를 합치기 전). 파일은 바꾸지 않는다.
+#   --rules 이면 CLAUDE.md 에 "저장하는 법"만 넣고 끝난다. 검사하지 않고 git 도 부르지 않는다.
 # 끝나는 값: 0 괜찮음, 3 사용자에게 물을 것이 있음, 1 오류
 # 필요한 것: git, perl. 둘 다 Git for Windows 에 같이 들어 있다. 파일 이름 말고는 영어로만 찍는다.
 use strict;
@@ -18,8 +20,14 @@ my $MAX_PUSH = 95_000_000;    # GitHub은 100MB 넘는 파일을 받지 않는�
 $ENV{HOME} = $ENV{USERPROFILE} if $ENV{USERPROFILE} && $^O =~ /msys|cygwin/ && !(defined $ENV{HOME} && -d $ENV{HOME});
 
 sub fail { print STDERR "error: $_[0]\n"; exit 1 }
-my $all = 0;
-for (@ARGV) { if ($_ eq '--all') { $all = 1 } else { fail("unknown option: $_") } }
+my ($all, $rules_only, $only_range) = (0, 0, '');
+while (@ARGV) {
+    my $a = shift @ARGV;
+    if ($a eq '--all') { $all = 1 }
+    elsif ($a eq '--rules') { $rules_only = 1 }
+    elsif ($a eq '--range' && @ARGV && $ARGV[0] =~ /^[^-\s]\S*\.\.\S+$/) { $only_range = shift @ARGV }
+    else { fail("unknown option: $a") }
+}
 
 sub git {                                             # 결과를 바이트 그대로 돌려준다. 실패하면 undef
     open my $fh, '-|', 'git', '-c', 'core.quotepath=off', @_ or fail('cannot run git');
@@ -35,14 +43,47 @@ sub quiet_ok {                                        # 됐는지만 본다. 윈
     return $rc == 0;
 }
 
+# ---------- 저장하는 법 ----------
+# 클라우드와 핸드폰에는 이 플러그인이 없다. 그래서 규칙을 저장소에 같이 올라가는 CLAUDE.md 에 적어 둔다.
+sub add_rules {
+    my ($branch) = @_;
+    return unless -f Encode::encode('UTF-8', 'office/회사규칙.md');
+    (my $here = $0) =~ s{\\}{/}g; $here = $here =~ m{^(.*)/} ? $1 : '.';
+    my $read = sub { open my $fh, '<:raw', $_[0] or return undef; local $/; my $t = <$fh>; close $fh; return defined $t ? $t : '' };
+    my $tpl = $read->("$here/../templates/wiki/CLAUDE.md");
+    my $head = Encode::encode('UTF-8', '## 저장하는 법');
+    my ($rule) = defined $tpl ? $tpl =~ /^(\Q$head\E\r?\n.*?)(?=^## |\z)/ms : ();
+    return unless $rule;
+    $rule =~ s/\s+\z/\n/; $rule =~ s/\bmain\b/$branch/g if $branch ne 'main';
+    my $put = sub {
+        my ($file, $text) = @_;
+        my $old = $read->($file); return unless defined $old;
+        my $crlf = $old =~ /\r\n/; $text =~ s/\r?\n/\r\n/g if $crlf;
+        my $nl = $crlf ? "\r\n" : "\n";
+        open my $fh, '>>:raw', $file or return;
+        print {$fh} ($old eq '' || $old =~ /\n\z/ ? '' : $nl), $nl, $text;
+        close $fh; print "rules: added to $file\n";
+    };
+    my ($md) = grep { -f $_ } 'CLAUDE.md', '.claude/CLAUDE.md';
+    $put->($md, $rule) if $md && index($read->($md), $head) < 0;
+    my $line = Encode::encode('UTF-8', "저장은 CLAUDE.md 의 \"저장하는 법\"대로 $branch 에 바로 커밋하고 푸시한다. 브랜치나 풀 리퀘스트를 만들지 않는다.\n");
+    $put->('AGENTS.md', $line) if -f 'AGENTS.md' && index($read->('AGENTS.md'), Encode::encode('UTF-8', '저장하는 법')) < 0;
+}
+if ($rules_only) { add_rules('main'); print "ok rules\n"; exit 0 }
+
 fail('not a git repository') unless quiet_ok('rev-parse', '--is-inside-work-tree');
 my $prefix = git('rev-parse', '--show-prefix');
 fail('not the top folder of this repository') if !defined $prefix || $prefix =~ /\S/;
 
+if (!$only_range) {
+    my $has = sub { quiet_ok('rev-parse', '--verify', "refs/heads/$_[0]") || quiet_ok('rev-parse', '--verify', "refs/remotes/origin/$_[0]") };
+    add_rules(!$has->('main') && $has->('master') ? 'master' : 'main');
+}
+
 # ---------- .gitignore ----------
 my @IGNORE = ('office/state/*', '!office/state/.gitkeep', '.claude/settings.local.json', '.env', '.env.*', '!.env.example',
     '*.pem', '*.p12', '*.pfx', 'id_rsa*', 'id_ed25519*', 'credentials*.json', '.DS_Store', 'Thumbs.db');
-{
+if (!$only_range) {
     my $old = '';
     if (open my $fh, '<:raw', '.gitignore') { local $/; $old = <$fh>; $old = '' unless defined $old; close $fh }
     my %have = map { s/\s+$//r => 1 } split /\n/, $old;
@@ -138,6 +179,14 @@ sub check_diff {                                      # -U0 diff 에서 더해�
 }
 
 my @DIFF = qw(-U0 --no-color --no-ext-diff --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/);
+if ($only_range) {
+    my ($log, $diff) = (git('log', '-p', '--format=', @DIFF, $only_range), git('diff', '--name-only', '-z', join('...', split /\.\./, $only_range, 2)));
+    fail('cannot read that range') unless defined $log && defined $diff;
+    $files = () = $diff =~ /\0/g;
+    check_diff($log, ' (in a commit to merge)');
+    printf "%s files=%d found=%d\n", ($found ? 'STOP' : 'ok'), $files, $found;
+    exit($found ? 3 : 0);
+}
 my $has_head = quiet_ok('rev-parse', '--verify', 'HEAD');
 my @list = ('ls-files', '-z', '-o', '--exclude-standard');
 push @list, '-c' if $all || !$has_head;

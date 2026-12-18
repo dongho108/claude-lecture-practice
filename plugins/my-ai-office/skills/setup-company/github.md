@@ -63,7 +63,7 @@ git status -sb
 curl -s -o /dev/null -w "%{http_code}" https://github.com/사람/저장소
 ```
 
-마지막에 "앞으로 일을 마치고 '저장해줘'라고 하면 비밀값을 살펴보고 GitHub에 올립니다."라고 알린다.
+마지막에 "앞으로 일을 마치고 '저장해줘'라고 하면 비밀값을 살펴보고 GitHub에 올립니다. 핸드폰에서 시킨 일은 '핸드폰에서 한 거 받아줘'라고 하면 가져옵니다."라고 알린다.
 
 ## GitHub Desktop으로 하기 (위 방법이 안 될 때만)
 1. https://desktop.github.com 에서 받아 설치한다. 맥은 **GitHub Desktop > Settings > Accounts**, 윈도우는 **File > Options > Accounts** 에서 **Sign Into GitHub.com**, **Continue With Browser** 를 눌러 로그인한다.

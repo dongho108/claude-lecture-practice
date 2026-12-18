@@ -12,7 +12,7 @@ description: 지금 폴더에 나만의 AI 회사를 차린다. 위키 뼈대(CL
 
 ## 1단계: 이 폴더 살피기
 - 사용자가 GitHub 연결만 말했고 office/회사규칙.md 가 있으면 다른 단계는 하지 않고 바로 8단계로 간다.
-- 이미 office/회사규칙.md 가 있으면 3단계(현황판 깔기)만 하고 7단계로 간다.
+- 이미 office/회사규칙.md 가 있으면 3단계(현황판 깔기)와 5단계의 "저장하는 법 넣기"만 하고 7단계로 간다.
 - 이미 위키인지 본다. 맨 위에 index.md 가 있고 projects/ 안에 agents.md 를 가진 폴더가 있으면 이미 위키다. 이때는 2단계를 건너뛰고, 원래 있던 규칙 문서(CLAUDE.md, claude.md, rules 문서)를 먼저 읽고 그 규칙을 따른다.
 - 회사 이름은 사용자가 말했으면 그 이름, 말하지 않았으면 "나만의 AI 오피스"로 한다. 묻지 않는다.
 
@@ -50,6 +50,7 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 ```
 
 - 이 줄이 있어서 다음부터 클로드 코드를 켤 때마다 팀장이 회사 규칙을 읽는다.
+- 저장하는 법 넣기: `perl "${CLAUDE_PLUGIN_ROOT}/scripts/save-check.pl" --rules` 를 돌린다. CLAUDE.md 에 "## 저장하는 법"(언제나 main 에 바로 커밋하고 푸시)이 없을 때만 맨 끝에 붙인다. 핸드폰과 클라우드에는 이 플러그인이 없어서 규칙을 폴더에 적어 두는 것이다. 윈도우 PowerShell 에서 perl 을 못 찾으면 Git 폴더의 usr\bin\perl.exe 로 부르고, 그것도 없으면 templates/wiki/CLAUDE.md 의 그 절을 직접 붙인다.
 - (Codex) Codex는 CLAUDE.md 대신 AGENTS.md 를 읽는다. 맨 위 AGENTS.md 가 없으면 `cp -n "${CLAUDE_PLUGIN_ROOT}/templates/codex/AGENTS.md" AGENTS.md` 로 깐다. 이미 있으면 원래 내용은 두고, 그 템플릿 내용을 맨 끝에 붙인다(이미 붙어 있으면 건너뜀).
 - (Codex) .claude/agents/ 에 직원 파일이 있으면 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/)을 만든다. 이 명령은 샌드박스 밖에서 돌리도록 승인을 요청한다. Codex 샌드박스가 .codex/ 쓰기를 막기 때문이다.
 
