@@ -907,20 +907,39 @@ class Skill extends Agent {
   update(dt,now){ super.update(dt*(this.state==="idle"||this.state==="done"?4:2.1),now); if (!this.moving) this.dir="down"; }
 }
 /* 사람 직원. 대화 하나(클로드 하나)와 서브에이전트 하나가 각각 한 명이다.
-   이름과 생김새는 대화 번호에서 저절로 정해진다. 어디에도 적어 두지 않으며 클로드는 이 이름을 모른다. */
-const SURNAMES="김이박최정강조윤장임한오서신권황안송류홍".split(""), NICKS="콩이 보리 두부 호두 감자 단추 모카 구름 별이 하루 미소 봄이 솔이 달이 토리 뭉치 누리 마루 다온 도담 새벽 참깨 라떼 우주 초코 바다 여름 가을 겨울 은하 이슬 노을 바람 하늘 샛별 자두 살구 앵두 머루 다래 쑥떡 인절미 꿀떡 찹쌀 만두 호빵 식혜 수박".split(" ");
+   이름은 하는 일에 맞춘 직업 이름이고 생김새는 대화 번호로 정한다. 화면에서만 쓰며 클로드는 이 이름을 모른다. */
+/* 직업 이름. 처음 시킨 말, 서브에이전트 종류와 설명, 스킬 이름에 나온 낱말로 고른다. 맞는 것이 없으면 ANY 에서 고른다.
+   강의용 보기에서도 나오는 이름이라, 무슨 프로젝트인지 짐작하게 하는 이름(투자 분석가 같은 것)은 넣지 않는다. */
+const JOBS=[
+  ["영상감독",/영상|자막|릴스|쇼츠|모션|애니메이션|움직이는|video|reels|shorts|remotion|hyperframes|motion|b-roll/g],
+  ["디자이너",/디자인|썸네일|카드뉴스|캐러셀|이미지|그림|로고|배너|포스터|화면|design|figma|image|thumbnail|card-news|carousel/g],
+  ["번역가",/번역|영어로|한국어로 옮|일본어로|translat/g],
+  ["기자",/뉴스|기사|소식|news/g],
+  ["강사",/강의|수업|슬라이드|발표|교안|lecture|slide/g],
+  ["개발자",/코드|코딩|개발|버그|스크립트|프로그램|웹사이트|홈페이지|사이트|서버|배포|오류|에러|자동화|플러그인|스킬 ?(을|를)? ?만들|\bapi\b|\bapp\b|python|code|debug|executor|\bbuild|deploy|developer/g],
+  ["분석가",/분석|통계|엑셀|표로|데이터|숫자|매출|집계|그래프|analy|data|csv|scientist/g],
+  ["검수자",/검수|점검|검사|검토|리뷰|맞춤법|확인해|맞는지|review|verif|critic|lint|\bqa\b|test|audit/g],
+  ["편집자",/다듬|교정|윤문|고쳐|수정|줄여|humanizer|edit|polish/g],
+  ["조사원",/조사|찾아|찾기|검색|알아봐|알려줘|뭐였지|모아|리서치|자료|읽고|explore|research|search|find|learn|scout/g],
+  ["기획자",/기획|계획|일정|아이디어|전략|부서|프로젝트|생각난|\bplan|idea|architect|department/g],
+  ["작가",/글|써줘|써 줘|작성|쓰기|블로그|대본|원고|문구|감상|제목|writ|script|blog|copy/g],
+  ["비서",/저장|메일|메모|예약|할 일|챙겨|정리|적어|올려|save|memo|mail|receive|wrap-up|todo/g]];
+const ANY=["기획자","작가","조사원","편집자","비서","디자이너"];
+function jobFor(id, hint){ const x=low(hint||""); let best="", top=0;
+  for (const [job,re] of JOBS){ const n=(x.match(re)||[]).length; if (n>top){ top=n; best=job; } } // 같으면 위에 있는 직업
+  return best || ANY[hashStr("직업"+id)%ANY.length]; }
 let people=[]; const personOf={};      // 화면에 있는 사람들, 번호(대화 번호나 agent_id) -> 사람
-// 한 번 정한 이름은 브라우저에 적어 두어, 화면을 새로 고쳐도 같은 이름이 나온다. 같이 있는 사람과는 별명도 겹치지 않게 고른다.
-const nameBook=(()=>{ try{ return JSON.parse(localStorage.getItem("office-names")||"{}"); }catch(e){ return {}; } })();
-function pickName(id){
-  if (nameBook[id]) return nameBook[id];
-  const h=hashStr("이름"+id), n=SURNAMES.length, m=NICKS.length, used=new Set(people.map(p=>p.name.slice(1))), taken=new Set(staff.map(s=>s.name)); let nm="";
-  for (let i=0;i<m;i++){ const nick=NICKS[((h>>>8)+i)%m]; nm=SURNAMES[h%n]+nick; if (!used.has(nick)&&!taken.has(nm)) break; }
+// 한 번 정한 이름은 브라우저에 적어 두어, 화면을 새로 고쳐도 같은 이름이 나온다. 같은 직업이 이미 있으면 번호를 붙인다.
+const nameBook=(()=>{ try{ return JSON.parse(localStorage.getItem("office-jobs")||"{}"); }catch(e){ return {}; } })();
+function pickName(id, hint){
+  const used=new Set(people.filter(p=>!p.gone).map(p=>p.name).concat(staff.map(s=>s.name)));
+  if (nameBook[id] && !used.has(nameBook[id])) return nameBook[id];
+  const job=jobFor(id,hint); let nm=job; for (let i=2;used.has(nm);i++) nm=job+" "+i;
   nameBook[id]=nm; const ks=Object.keys(nameBook); for (const k of ks.slice(0,Math.max(0,ks.length-300))) delete nameBook[k];
-  try{ localStorage.setItem("office-names",JSON.stringify(nameBook)); }catch(e){}
+  try{ localStorage.setItem("office-jobs",JSON.stringify(nameBook)); }catch(e){}
   return nm; }
 class Person extends Skill {
-  constructor(id, sess, boss_, type){ super({id,name:pickName(id),role:""}); this.kind="person"; this.look=Object.assign({},lookFor("사람"+id),{badge:true}); this.sess=sess; this.by=boss_||null; this.type=type||"";
+  constructor(id, sess, boss_, type, hint){ super({id,name:pickName(id,hint),role:""}); this.kind="person"; this.look=Object.assign({},lookFor("사람"+id),{badge:true}); this.sess=sess; this.by=boss_||null; this.type=type||"";
     this.x=2*T+8; this.y=9*T+14; this.state="working"; this.doing="출근했어요"; this.tool=""; this.mode="work"; this.lineUntil=0; }
   goal(now){
     if (this.mode==="report"){ // 부른 사람에게 가서 보고하고 나간다
@@ -938,11 +957,11 @@ class Person extends Skill {
 }
 const peopleIn = sess => people.filter(p=>p.sess===sess&&!p.gone&&p.mode!=="report"&&p.mode!=="leave");
 const byLine = p => p.by ? p.by.name+(josa(p.by.name)?"이":"가")+" 부름" : "";
-const josa = w => { const c=String(w).charCodeAt(String(w).length-1)-0xAC00; return c>=0&&c<11172&&c%28>0; };
-function hire(id, sess, by, type, quiet){
+const josa = w => { w=String(w); if (/[0-9]$/.test(w)) return /[013678]$/.test(w); const c=String(w).charCodeAt(String(w).length-1)-0xAC00; return c>=0&&c<11172&&c%28>0; };
+function hire(id, sess, by, type, quiet, hint){
   let p=personOf[id];
   if (p && !p.gone){ if (p.mode==="report"||p.mode==="leave"){ p.mode="work"; p.reportTile=null; } return p; }
-  p=personOf[id]=new Person(id,sess,by,type); people.push(p); panelDirty=true;
+  p=personOf[id]=new Person(id,sess,by,type,hint); people.push(p); panelDirty=true;
   sendTo(p, by&&by.roomKey&&ROOMS[by.roomKey]&&by.roomKey!=="L" ? by.roomKey : "V");
   if (quiet){ [p.x,p.y]=[p.spot[0]*T+8,p.spot[1]*T+14]; return p; }
   if (by){ p.say(by.name+"님이 불러서 왔어요"); p.lineUntil=performance.now()+7000; log(p,"도우러 왔어요 ("+byLine(p)+")","#5be08c"); }
@@ -1089,7 +1108,7 @@ function onAct(ev, quiet){
   const own = sub && (!sub.runId || sub.runId===who || quiet);
   if (own && ev.ev!=="SubagentStop" && !stopped[who]) sub.runId=who;
   let me = own ? null : personOf[who]; if (me&&me.gone) me=null;
-  const boss_ = () => { const c=calls[sess]||[], i=c.findIndex(x=>!x.used&&x.sub===(ev.w||"")), j=i>=0?i:c.findIndex(x=>!x.used); if (j<0) return personOf[sess]||null; c[j].used=true; return c[j].by; };
+  const boss_ = () => { const c=calls[sess]||[], i=c.findIndex(x=>!x.used&&x.sub===(ev.w||"")), j=i>=0?i:c.findIndex(x=>!x.used); if (j<0) return [personOf[sess]||null,""]; c[j].used=true; return [c[j].by,c[j].d||""]; };
   switch(ev.ev){
     case "SessionStart": lightShelf("rule","CLAUDE.md",quiet); return;
     case "SessionEnd": for (const w of Object.keys(owner)) if (mine(w)) release(w,quiet); for (const p of people) if (p.sess===sess) p.by?goHome(p,quiet):quit(p,quiet); delete calls[sess]; return;
@@ -1097,7 +1116,7 @@ function onAct(ev, quiet){
       release(sess,quiet);
       const note=/^\s*<task-notification>/.test(ev.q||"");
       if (!note) delete lastRoom[sess]; // 새 지시면 새 일이다
-      me=hire(sess,sess,null,"",quiet); me.lastEventAt=t; me.tool=""; me.state="working";
+      me=hire(sess,sess,null,"",quiet,note?"":ev.q); me.lastEventAt=t; me.tool=""; me.state="working";
       if (me.mode!=="work"){ me.mode="work"; me.roomKey=null; sendTo(me,"V"); } else if (!note) sendTo(me,"V");
       me.say(note?"동료 보고를 듣는 중":"생각하는 중");
       if (!quiet && !note){ const q=LEC?"":cut(ev.q,40); boss.say(me.name+"에게 맡겼어요"+(q?": "+q:"")); boss.state="working"; boss.calmAt=performance.now()+5000; log(boss,me.name+"에게 일을 맡겼어요"+(q?": "+q:""),"#ffd166"); }
@@ -1113,11 +1132,11 @@ function onAct(ev, quiet){
         else { if (!quiet) log(me,"일을 마쳤어요","#5cb8ff"); rest(me, ev.bg?"뒤에서 도는 명령을 기다려요":"다 했어요. 쉬는 중"); if (quiet&&me.spot) [me.x,me.y]=[me.spot[0]*T+8,me.spot[1]*T+14]; } }
       return; }
     case "SubagentStart": {
-      const by=boss_();
+      const [by,d]=boss_();
       if (by&&by.lastEventAt) by.lastEventAt=Math.max(by.lastEventAt,t);
       if (own){ if (!quiet) sub.by=by; // 직원 파일에 미리 얹은 스킬은 사건이 오지 않으므로, 명부에 적힌 대로 같이 부른다
         const r=roomByName(sub.dept); (sub.skills||"").split(",").map(findSkill).filter(Boolean).forEach((k,i)=>callSkill(who+(i?"#"+i:""),k,quiet,r&&r.key,t)); return; }
-      me=hire(who,sess,by,ev.w,quiet); me.lastEventAt=t;
+      me=hire(who,sess,by,ev.w,quiet,(/^(general-purpose|default|claude)$/.test(ev.w||"")?"":ev.w+" "+ev.w+" ")+d+(lastTool[by?by.id:sess]==="Skill"&&owner[by?by.id:sess]?" "+owner[by?by.id:sess].id:"")); me.lastEventAt=t;
       // 스킬이 스스로 나뉘어 도는 경우(context: fork): 부른 사람이 쓰던 스킬이 따라간다
       const from=by?by.id:sess; if (lastTool[from]==="Skill" && owner[from]) owner[who]=owner[from];
       return; }
@@ -1130,12 +1149,12 @@ function onAct(ev, quiet){
     default: return;
   }
   if (stopped[who] && ev.t-stopped[who]<3) return; // 끝난 뒤에 늦게 적힌 사건
-  if (!own){ me=hire(who,sess,isSub?personOf[sess]||null:null,ev.w,quiet); me.lastEventAt=t; me.tool=ev.tool||"?"; me.state="working"; if (me.mode!=="work"){ me.mode="work"; me.roomKey=null; sendTo(me,"V"); } }
+  if (!own){ me=hire(who,sess,isSub?personOf[sess]||null:null,ev.w,quiet,[isSub?ev.w:"",ev.skill,ev.d,ev.s].filter(Boolean).join(" ")); me.lastEventAt=t; me.tool=ev.tool||"?"; me.state="working"; if (me.mode!=="work"){ me.mode="work"; me.roomKey=null; sendTo(me,"V"); } }
   const actor=me||sub; lastTool[who]=ev.tool;
   if (!quiet && actor){ bumpTool(me||{x:sub.x,y:sub.y,kind:"staff"}); }
   const label=toolLabel(ev.tool,{file_path:ev.f,command:ev.cmd,description:ev.d,subagent_type:ev.sub,skill:ev.skill,query:ev.s,url:ev.u});
   if (me){ me.say(label); if (!quiet) log(me,label); }
-  if (ev.tool==="Agent"||ev.tool==="Task"||isSpawn(ev.tool)){ (calls[sess]=(calls[sess]||[]).filter(c=>!c.used||ev.t-c.t<600).slice(-40)).push({sub:ev.sub||ev.w||"",by:actor,t:ev.t});
+  if (ev.tool==="Agent"||ev.tool==="Task"||isSpawn(ev.tool)){ (calls[sess]=(calls[sess]||[]).filter(c=>!c.used||ev.t-c.t<600).slice(-40)).push({sub:ev.sub||ev.w||"",by:actor,t:ev.t,d:ev.d});
     const s2=byId[ev.sub||(isSpawn(ev.tool)?ev.w:"")]; if (s2&&s2.dept&&s2.state!=="working"&&!quiet){ s2.state="called"; s2.lastEventAt=Date.now(); s2.say("출근 중"); } return; }
   const home = own ? roomByName(sub.dept) : null;
   if (ev.tool==="Skill"){
@@ -1520,7 +1539,7 @@ function drawNames(g, now){
   const list = [boss,...staff,...people,...skills.filter(k=>k.name && k.shown && (SEATS.named || !k.home() || k===hover || (highlight===k&&now<highlightUntil)) && (!k.global||!k.home()))].sort((p,q)=>rank(p)-rank(q) || p.y-q.y);
   const placed = nameRects = [];
   for (const a of list){
-    const u = useFont(g,6), name = fitText(g, a.name, a.kind==="skill" ? (a.home() ? (NAMED_W-5)*K : 80*K) : Math.max(44*K, 48*DPR));
+    const u = useFont(g,6), name = fitText(g, a.name, a.kind==="skill" ? (a.home() ? (NAMED_W-5)*K : 80*K) : a.kind==="person" ? Math.max(60*K, 96*DPR) : Math.max(44*K, 48*DPR));
     const w = g.measureText(name).width+4*u, h = 14*u, x = a.x*K-w/2, y = Math.round((a.y+1)*K);
     if (placed.some(r => x < r.x+r.w+u && r.x < x+w+u && y < r.y+r.h && r.y < y+h)) continue;
     placed.push({x,y,w,h});

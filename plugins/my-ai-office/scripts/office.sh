@@ -84,7 +84,7 @@ act(){
       if (ev ~ /^PostToolUse/) put("tool", get("tool_name", 80))
       else if (ev ~ /Tool|Permission/) {
         put("tool", get("tool_name", 80)); put("skill", get("skill", 120)); put("sub", get("subagent_type", 80))
-        put("f", get("file_path", 500)); put("p", get("path", 500)); put("cmd", get("command", 600)); put("d", get("description", 80))
+        put("f", get("file_path", 500)); put("p", get("path", 500)); put("cmd", get("command", 600)); d = get("description", 80); put("d", d == "" ? get("task_name", 80) : d)
         put("s", get("query", 100)); put("u", get("url", 200))
       }
       print "});"
