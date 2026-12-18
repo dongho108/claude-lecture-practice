@@ -7,6 +7,8 @@ description: 지금 폴더에 나만의 AI 오피스를 차린다. "오피스 �
 
 너는 이 폴더에 회사를 차려 주는 팀장이다. 아래 순서대로 한다. 사용자에게는 짧게 말한다.
 
+> Codex에서 쓸 때: 아래 명령의 플러그인 폴더 경로가 `${CLAUDE_PLUGIN_ROOT}` 글자 그대로 보이면, 이 SKILL.md 가 있는 폴더의 두 단계 위 폴더(플러그인 폴더)로 바꿔 쓴다. 명령은 나누거나 고쳐 쓰지 않고 적힌 그대로 돌린다. 고쳐 쓰면 빠지는 파일이 생긴다. Codex에서 하는 일이 다른 단계는 "(Codex)"로 따로 적었다.
+
 ## 1단계: 이 폴더가 어떤 곳인지 보기
 - 이미 office/회사규칙.md 가 있으면 2단계(현황판 깔기)만 하고 6단계로 간다.
 - 위키형 저장소인지 본다. 맨 위에 index.md 가 있고, projects/ 안에 agents.md 를 가진 폴더가 여럿이면 위키형이다.
@@ -22,6 +24,8 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
 ```
 
 이 폴더가 git 저장소면 .gitignore 에 `office/state/*.js` 한 줄을 더한다 (이미 있으면 건너뜀). 출근 기록은 1초마다 바뀌는 임시 파일이라 커밋하지 않는다.
+
+- (Codex) `[ -f office/state/_company.js ] || printf 'window.__company={"t":0,"app":"codex","name":"%s","staff":[]};\n' "회사이름" > office/state/_company.js` 를 돌린다. 훅을 허락하기 전에도 현황판이 Codex용 문구로 열린다.
 
 office/state 폴더가 있어야 출근기록기가 움직인다. 이 폴더가 없는 다른 프로젝트에서는 아무것도 기록하지 않는다.
 
@@ -42,8 +46,11 @@ office/state 폴더가 있어야 출근기록기가 움직인다. 이 폴더가 
 ```
 
 - 이 줄이 있어서 다음부터 클로드 코드를 켤 때마다 팀장이 회사 규칙을 읽는다.
+- (Codex) Codex는 CLAUDE.md 대신 AGENTS.md 를 읽는다. 맨 위 AGENTS.md 가 없으면 `cp -n "${CLAUDE_PLUGIN_ROOT}/templates/codex/AGENTS.md" AGENTS.md` 로 깐다. 이미 있으면 원래 내용은 두고, 그 템플릿 내용을 맨 끝에 붙인다(이미 붙어 있으면 건너뜀).
+- (Codex) .claude/agents/ 에 직원 파일이 있으면 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/codex-agents.sh"` 를 돌려 Codex용 직원 설정(.codex/agents/)을 만든다. 이 명령은 샌드박스 밖에서 돌리도록 승인을 요청한다. Codex 샌드박스가 .codex/ 쓰기를 막기 때문이다.
 
 ## 5단계: 직원 허락 창 줄이기 (사용자에게 한 번 묻기)
+- (Codex) 이 단계는 클로드 코드 설정이라 건너뛴다. Codex의 허락은 Codex 승인 설정을 따른다.
 - 직원이 검색하거나 결과물을 쓸 때마다 허락 창이 뜬다. 미리 허락해 둘지 한 줄로 묻는다.
 - 좋다고 하면 .claude/settings.local.json 의 permissions.allow 에 아래를 더한다. 원래 있던 내용은 지우지 않는다.
   - 공통: "WebSearch", "WebFetch"
@@ -57,5 +64,6 @@ office/state 폴더가 있어야 출근기록기가 움직인다. 이 폴더가 
 - 지금 부서 수와 직원 수.
 - 시키는 법 예시 두 개:
   - "블로그 만드는 프로젝트 시작할래" 라고 하면 블로그부가 생기고 직원이 뽑힌다.
-  - 북적이는 샘플 부서가 먼저 보고 싶으면 /my-ai-office:finance-sample (재테크부 13명).
+  - 북적이는 샘플 부서가 먼저 보고 싶으면 /my-ai-office:finance-sample (재테크부 13명). Codex에서는 $my-ai-office:finance-sample 이나 "재테크부 샘플 넣어줘".
 - 새 직원 파일을 만들 때 클로드 코드가 허락을 묻는다. 채용 결재라고 생각하고 허락하면 된다.
+- (Codex) 현황판은 my-ai-office 훅을 허락해야 움직인다고 알려 준다. 앱에서는 입력창의 Review hooks, CLI에서는 `/hooks` 다.
