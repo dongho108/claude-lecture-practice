@@ -32,7 +32,6 @@
   .mode.live{background:#123b26;color:var(--green)}
   .mode.live::before{content:"● ";animation:blink 1s steps(2) infinite}
   .mode.wait{background:#3a2f12;color:var(--gold)}
-  .mode.demo{background:#4a1f2a;color:#ff9fb0}
   @keyframes blink{50%{opacity:0}}
   .stats{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
   .stat{background:#000;border:2px solid var(--line);padding:4px 10px;min-width:86px;text-align:center}
@@ -49,9 +48,6 @@
   #cv{display:block;image-rendering:pixelated;cursor:default}
   #hint{position:absolute;inset:auto 16px 16px 16px;background:#000d;border:3px solid var(--gold);padding:12px 14px;line-height:1.6;display:none}
   #hint b{color:var(--gold)}
-  #hint .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-  #demoBanner{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#4a1f2acc;color:#ffd0d8;border:2px solid #ff9fb0;
-    padding:6px 12px;font-size:12px;display:none;white-space:nowrap}
 
   aside{background:var(--panel);border:4px solid #000;box-shadow:0 0 0 4px var(--line);padding:10px;overflow:auto;min-height:0}
   aside h2{font-size:13px;color:var(--gold);margin:10px 4px 6px;letter-spacing:1px}
@@ -90,9 +86,6 @@
   #briefing .by{font-size:11px;color:#7a6f8f}
   @keyframes pop{from{transform:translate(-50%,-40%) scale(.6);opacity:0}}
 
-  body.bare header,body.bare aside,body.bare footer{display:none}
-  body.bare main{grid-template-columns:1fr;padding:0}
-  body.bare #stage{border:0;box-shadow:none}
   @media (min-width:1101px){body{height:100vh} main{overflow:auto}}
   /* 좁은 창: 사무실 그림은 창 높이 안에 들어가고, 직원 목록은 그 아래로 내려간다. */
   @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}}
@@ -116,20 +109,16 @@
     <div class="stat brainOnly"><b id="stNote">0</b><span>오늘 노트</span></div>
   </div>
   <div class="clock" id="clock">00:00</div>
-  <button id="btnDemo">데모 보기</button>
-  <button id="btnBare">화면만 크게</button>
 </header>
 
 <main>
   <div id="stage">
     <canvas id="cv"></canvas>
-    <div id="demoBanner">데모 모드: 진짜 직원이 아니라 미리 짜 둔 가짜 움직임입니다</div>
     <div id="hint">
       <b>아직 출근 기록이 없어요.</b><br>
       <span id="hintHow">오피스를 연 폴더에서 클로드 코드를 켜고 말로 시켜 보세요.</span> 예: <b>블로그 만드는 프로젝트 시작할래</b><br>
       부서 방이 생기고, 스킬 직원이 일을 시작하면 이 화면이 저절로 움직입니다.<br>
       <small>이 파일은 office 폴더 안에 그대로 두어야 출근 기록을 읽을 수 있어요.</small>
-      <div class="row"><button id="btnDemo2">데모 먼저 보기</button></div>
     </div>
     <div id="briefing">
       <h3>☀ 오늘의 아침 브리핑이 도착했어요</h3>
@@ -202,16 +191,6 @@ function lookFor(id){
   return {hair:pick(HAIRS,0),skin:pick(SKINS,4),shirt:pick(SHIRTS,8),pants:pick(PANTS,12),style:pick(["short","long","bun","cap"],16),cap:pick(SHIRTS,19),glasses:(h>>>22)%3===0};
 }
 const nfc = s => String(s||"").normalize("NFC").trim();
-
-// 데모 화면용 가짜 명부
-const SAMPLE = [
-  ["news","오뉴스","경제 뉴스"],["kospi","김코스","국내 증시"],["usstock","박나스","미국 증시"],["rates","이금리","금리"],
-  ["fx","최환율","환율"],["realestate","정부동","부동산"],["commodity","한골드","유가와 금"],["crypto","윤코인","가상자산"],
-  ["analyst","강분석","종합 분석"],["checker","서검수","사실 검수"],["writer","문작가","보고서"],["designer","홍디자","요약 카드"],["secretary","송비서","아침 브리핑"],
-].map(([id,name,role])=>({id,name,role,dept:"재테크부"}));
-const BLOG = [
-  ["blog-planner","기획서","글감 기획"],["blog-writer","문블로","글쓰기"],["blog-editor","교정해","교정"],["blog-designer","홍썸네","썸네일"],
-].map(([id,name,role])=>({id,name,role,dept:"블로그부"}));
 
 /* =====================================================================
    2. 사무실 도면 (타일 16px. 가로 세로 칸 수는 부서 수와 창 모양에 따라 정해진다)
@@ -726,7 +705,7 @@ const fx = {
    7. 사건 처리: 훅이 남긴 기록을 상태로 바꾼다
    ===================================================================== */
 let boss = null, staff = [], byId = {}, deptOrder = [], companyName = "나만의 AI 오피스";
-let toolTotal=0, recentTools=[], sessionStart=0, gotAny=false, demo=false;
+let toolTotal=0, recentTools=[], sessionStart=0, gotAny=false;
 const ticker = [];
 
 function base(p){ if(!p) return ""; const s=String(p).split(/[\\/]/); return s[s.length-1]; }
@@ -855,7 +834,7 @@ function refreshCompany(){
   if (sig===liveSig) return;
   // 처음 불러온 것은 새로 생긴 것이 아니므로 축하하지 않는다.
   const celebrate = liveSig!==null && !lecChanged && hadBrain===!!brain; liveSig=sig; lecChanged=false; hadBrain=!!brain;
-  if (!demo) applyCompany(liveCompany,{celebrate});
+  applyCompany(liveCompany,{celebrate});
 }
 // state 폴더의 파일 하나를 script 태그로 읽는다.
 function loadJs(src, ok, fail){
@@ -866,7 +845,7 @@ function loadJs(src, ok, fail){
 let pollN=0;
 function poll(){
   if (!lecReady || pollN++%5===0) loadLecture();
-  if (demo || !lecReady) return;
+  if (!lecReady) return;
   loadCompany();
   loadJs("state/_brain.js", ()=>takeBrain(window.__brain));
   actBuf=[]; loadJs("state/_act.js", takeActs);
@@ -990,7 +969,6 @@ function setLecture(c){
   LEC=next; lecReady=true;
   if (changed){ lecChanged=true;
     const b=document.getElementById("lecBadge"); b.style.display=LEC?"":"none"; b.textContent=LEC&&LEC.bad?"강의용 보기: 설정을 못 읽어 모두 가림":"강의용 보기";
-    document.getElementById("btnDemo").style.display=document.getElementById("btnDemo2").style.display=LEC?"none":"";
     ticker.length=0; logEl.innerHTML=""; for (const a of [boss,...staff]) a.say(a.isBoss?"지시 기다리는 중":"커피 마시는 중");
     takeBrain(brain,true); refreshCompany(); }
 }
@@ -1189,14 +1167,14 @@ function takeBrain(b, force){
   const all=(b.notes||[]).map(([p,n])=>({p:nfc(p),n})).filter(x=>!/^(index|log|claude|agents)\.md$/i.test(x.p)), vis=all.filter(x=>pathVisible(x.p));
   noteHidden=all.length-vis.length; notes=vis; panelDirty=true;
   const sig=vis.map(x=>x.p).join("\n"), old=noteSig; noteSig=sig;
-  if (old!=null && !demo && !force) for (const x of vis) if (x.n && !old.split("\n").includes(x.p)){
+  if (old!=null && !force) for (const x of vis) if (x.n && !old.split("\n").includes(x.p)){
     const m=/^projects\/([^\/]+)\//.exec(x.p), r=m&&roomByName(m[1]), s=SHELVES[2];
     const c=r?[(r.x0+r.x1+1)/2*T,(r.y0+1)*T]:BAND?[(s.x+1)*T,(s.y+1)*T]:null;
     if (c){ fx.text(c[0],c[1],"새 노트!","#5be08c"); log(boss,"새 노트가 생겼어요: "+base(x.p).replace(/\.md$/,""),"#5be08c"); } }
 }
 // 화면에 보일 방과 스킬 목록을 만든다.
 function brainView(staffDepts){
-  if (demo || !brain) return null;
+  if (!brain) return null;
   const alias={}, proj=(brain.rooms||[]).map(nfc);
   for (const [d,f] of brain.map||[]) if (staffDepts.includes(nfc(d)) && proj.includes(nfc(f))) alias[nfc(f)]=nfc(d);
   const rooms=proj.filter(n=>!staffDepts.includes(n) && !alias[n]), vis=rooms.filter(roomVisible);
@@ -1213,9 +1191,9 @@ function addSkill(x){
 }
 function buildSkills(celebrate){
   const had=new Set(Object.keys(skillMap)), keep={}; skills=[];
-  const src=demo||!brain?[]:brain.skills||[];
+  const src=!brain?[]:brain.skills||[];
   for (const x of src){ const k=addSkill(x); keep[k.id]=k; k.shown=!x.g||k.shown; if (!x.g && !skills.includes(k)) skills.push(k); }
-  for (const id of Object.keys(skillMap)) if (!keep[id]){ if (skillMap[id].global && !demo) { skills.includes(skillMap[id])||skills.push(skillMap[id]); } else delete skillMap[id]; }
+  for (const id of Object.keys(skillMap)) if (!keep[id]){ if (skillMap[id].global) { skills.includes(skillMap[id])||skills.push(skillMap[id]); } else delete skillMap[id]; }
   if (LEC) skills=skills.filter(k=>k.name || (LEC.crowd && (LEC.plug || !k.plugin)));
   for (const w of Object.keys(owner)) if (!skillMap[owner[w].id]) delete owner[w];
   const base_=skills.filter(k=>!k.global), named=base_.filter(k=>k.name);
@@ -1270,7 +1248,7 @@ function drawLaptop(g,a,now){ // 방에 가서 일하는 스킬 직원이 든 �
 /* 옆 패널: 오늘 바뀐 노트와 스킬 목록 */
 let panelEls=null;
 function brainPanel(){ // buildRoster 가 부른다
-  if (demo || !brain) { panelEls=null; return null; }
+  if (!brain) { panelEls=null; return null; }
   const mk=(t,c)=>{ const e=document.createElement(t); if(c) e.className=c; return e; };
   const p=mk("div"), n=mk("div"), s=mk("div"); panelEls={p,n,s}; peopleSig=""; panelDirty=true; return panelEls;
 }
@@ -1302,110 +1280,6 @@ function paintPanel(){
   for (const k of list){ const e=document.createElement("span"); e.className="sk"+(k.state!=="idle"?" on":usedToday.has(k.id)?" used":""); e.textContent=k.name+(usedToday.get(k.id)?" "+usedToday.get(k.id):""); e.title=k.id;
     e.onclick=()=>{ highlight=k; highlightUntil=performance.now()+4000; }; e.onmouseenter=()=>{hover=k}; e.onmouseleave=()=>{ if(hover===k) hover=null; }; box.appendChild(e); }
   if (hid){ const e=document.createElement("span"); e.className="sk"; e.textContent="그 밖의 스킬 "+hid+"개"; box.appendChild(e); }
-}
-
-/* =====================================================================
-   8. 데모 모드 (가짜 움직임). 주소 끝에 #demo 를 붙이거나 버튼을 누른다.
-   진짜 클로드 코드와 아무 관계 없는 미리 짠 시나리오다.
-   ===================================================================== */
-const sleep = ms => new Promise(r=>setTimeout(r,ms));
-const nowS = ()=>Math.floor(Date.now()/1000);
-let demoRun = 0;
-function fire(id, e){ if(demo) handle(id, e, nowS()); }
-const DEMO_WORK = {
-  news:      {d:"오늘 경제 뉴스 5개 조사", q:["오늘 경제 뉴스","한국은행 발표 오늘","증시 마감 뉴스"], h:["news.example.com","economy.example.kr"]},
-  kospi:     {d:"코스피 코스닥 마감 조사", q:["코스피 마감","코스닥 지수 오늘","외국인 순매수"], h:["finance.example.com"]},
-  usstock:   {d:"미국 증시 마감 조사", q:["S&P500 close","nasdaq today","dow jones close"], h:["markets.example.com"]},
-  rates:     {d:"기준금리와 국고채 조사", q:["한국은행 기준금리","연준 금리 결정","국고채 3년 금리"], h:["bok.example.kr","fed.example.gov"]},
-  fx:        {d:"원 달러 환율 조사", q:["원달러 환율","원엔 환율 100엔","원유로 환율"], h:["fx.example.com"], perm:true},
-  realestate:{d:"아파트 매매 동향 조사", q:["서울 아파트 매매가격 동향","이번주 청약 일정","부동산 대책 발표"], h:["realty.example.kr"]},
-  commodity: {d:"유가와 금 시세 조사", q:["WTI 유가","국제 금값 온스"], h:["commodity.example.com"]},
-  crypto:    {d:"비트코인 이더리움 조사", q:["비트코인 시세","이더리움 가격"], h:["coin.example.com"], fail:true},
-};
-const DEMO_FILE = {news:"조사-뉴스.md",kospi:"조사-국내증시.md",usstock:"조사-미국증시.md",rates:"조사-금리.md",fx:"조사-환율.md",realestate:"조사-부동산.md",commodity:"조사-원자재.md",crypto:"조사-가상자산.md"};
-let tid=0;
-async function demoWorker(id, desc, steps){
-  fire("main",{hook_event_name:"PreToolUse",tool_name:"Agent",tool_use_id:"d"+(tid++),tool_input:{subagent_type:id,description:desc}});
-  await sleep(1400+Math.random()*900);
-  fire(id,{hook_event_name:"SubagentStart",agent_id:"demo-"+id,agent_type:id});
-  for (const st of steps){
-    await sleep(1600+Math.random()*2600); if(!demo) return;
-    fire(id,Object.assign({hook_event_name:"PreToolUse",agent_type:id,tool_use_id:"d"+(tid++)},st));
-    if (st.perm){ await sleep(400); fire(id,{hook_event_name:"PermissionRequest",agent_type:id,tool_name:st.tool_name,tool_input:st.tool_input}); await sleep(3500); }
-    if (st.fail){ await sleep(900); fire(id,{hook_event_name:"PostToolUseFailure",agent_type:id,tool_name:st.tool_name,tool_input:st.tool_input,tool_use_id:"d"+(tid++)}); await sleep(2500); }
-  }
-  await sleep(1200+Math.random()*1500); if(!demo) return;
-  fire(id,{hook_event_name:"SubagentStop",agent_id:"demo-"+id,agent_type:id,last_assistant_message:(steps.msg||"(데모) 파일에 저장했습니다")});
-}
-async function runDemo(){
-  const my = ++demoRun;
-  const today = new Date().toISOString().slice(0,10);
-  const day = "projects/재테크부/outputs/"+today+"/";
-  while (demo && my===demoRun){
-    applyCompany({name:"나만의 AI 오피스 (데모)", staff:SAMPLE});
-    fire("main",{hook_event_name:"SessionStart"}); await sleep(1800);
-    fire("main",{hook_event_name:"UserPromptSubmit",prompt:"아침 브리핑 해줘"}); await sleep(1500);
-    fire("main",{hook_event_name:"PreToolUse",tool_name:"Skill",tool_input:{skill:"morning-briefing"},tool_use_id:"d"+(tid++)}); await sleep(1500);
-    const jobs = Object.entries(DEMO_WORK).map(([id,w],i)=>{
-      const steps=[];
-      w.q.forEach(q=>steps.push({tool_name:"WebSearch",tool_input:{query:q}}));
-      w.h.forEach(h=>steps.push({tool_name:"WebFetch",tool_input:{url:"https://"+h+"/"}, fail: w.fail&&!steps.some(s=>s.fail)}));
-      if (w.fail) steps.push({tool_name:"WebFetch",tool_input:{url:"https://"+w.h[0]+"/retry"}});
-      steps.push({tool_name:"Write",tool_input:{file_path:day+DEMO_FILE[id]}, perm:w.perm});
-      steps.msg = "(데모) "+DEMO_FILE[id]+" 에 저장했습니다";
-      return sleep(i*260).then(()=>demoWorker(id,w.d,steps));
-    });
-    await Promise.all(jobs); if(!demo) break; await sleep(1500);
-    await demoWorker("analyst","오늘 시장 흐름 분석",Object.assign([...Object.values(DEMO_FILE).slice(0,4).map(f=>({tool_name:"Read",tool_input:{file_path:day+f}})),{tool_name:"Write",tool_input:{file_path:day+"분석.md"}}],{msg:"(데모) 분석.md 에 저장했습니다"}));
-    if(!demo) break;
-    await demoWorker("checker","규칙 검수",Object.assign([{tool_name:"Read",tool_input:{file_path:day+"분석.md"}},{tool_name:"Read",tool_input:{file_path:day+"조사-환율.md"}},{tool_name:"Write",tool_input:{file_path:day+"검수.md"}}],{msg:"(데모) 검수 통과. 매수 매도 권유 문구 없음"}));
-    if(!demo) break;
-    await demoWorker("writer","아침 보고서 작성",Object.assign([{tool_name:"Read",tool_input:{file_path:day+"분석.md"}},{tool_name:"Read",tool_input:{file_path:day+"검수.md"}},{tool_name:"Write",tool_input:{file_path:day+"보고서.md"}}],{msg:"(데모) 보고서.md 에 저장했습니다"}));
-    if(!demo) break;
-    await demoWorker("designer","요약 카드 만들기",Object.assign([{tool_name:"Read",tool_input:{file_path:day+"보고서.md"}},{tool_name:"Write",tool_input:{file_path:day+"카드.html"}}],{msg:"(데모) 카드.html 에 저장했습니다"}));
-    if(!demo) break;
-    await demoWorker("secretary","아침 브리핑 정리",Object.assign([{tool_name:"Read",tool_input:{file_path:day+"보고서.md"}},{tool_name:"Write",tool_input:{file_path:day+"브리핑.md"}}],
-      {msg:"좋은 아침입니다. (데모 화면이라 아래는 실제 숫자가 아닙니다)\n1. 국내 증시: 조사팀이 마감 지수를 정리했어요\n2. 금리와 환율: 기준금리 회의 일정과 환율 흐름을 모았어요\n3. 부동산: 이번 주 청약 일정 두 건이 있어요\n4. 자세한 내용은 "+day+"보고서.md, 한눈에 보기는 카드.html 에 있어요"}));
-    if(!demo) break;
-    fire("main",{hook_event_name:"Stop"});
-    await sleep(5000); if(!demo||my!==demoRun) break;
-    // 2막: 말로 새 부서 만들기
-    const B = "projects/블로그부/", BD = B+"outputs/"+today+"-첫글/";
-    fire("main",{hook_event_name:"UserPromptSubmit",prompt:"블로그 만드는 프로젝트 시작할래"}); await sleep(1600);
-    const bossStep = async (name,input,ms)=>{ fire("main",{hook_event_name:"PreToolUse",tool_name:name,tool_input:input,tool_use_id:"d"+(tid++)}); await sleep(ms||1500); };
-    await bossStep("Skill",{skill:"new-department"});
-    await bossStep("Read",{file_path:"office/회사규칙.md"});
-    await bossStep("Write",{file_path:B+"agents.md"});
-    fire("main",{hook_event_name:"PermissionRequest",tool_name:"Write",tool_input:{file_path:".claude/agents/blog-planner.md"}}); await sleep(3200);
-    if(!demo||my!==demoRun) break;
-    for (const x of BLOG) await bossStep("Write",{file_path:".claude/agents/"+x.id+".md"},700);
-    applyCompany({name:"나만의 AI 오피스 (데모)", staff:SAMPLE.concat(BLOG)},{celebrate:true});
-    await sleep(2500);
-    await bossStep("Edit",{file_path:"office/회사규칙.md"},1800);
-    fire("main",{hook_event_name:"Stop"}); await sleep(3500); if(!demo||my!==demoRun) break;
-    fire("main",{hook_event_name:"UserPromptSubmit",prompt:"블로그부, 첫 글 주제 세 개 뽑고 초안 하나 써줘"}); await sleep(1500);
-    await bossStep("Read",{file_path:B+"agents.md"});
-    await demoWorker("blog-planner","첫 글 주제 세 개 뽑기",Object.assign([{tool_name:"WebSearch",tool_input:{query:"요즘 많이 찾는 생활 정보 주제"}},{tool_name:"WebSearch",tool_input:{query:"초보 블로그 첫 글 추천 주제"}},{tool_name:"Write",tool_input:{file_path:BD+"기획.md"}}],{msg:"(데모) 기획.md 에 주제 세 개를 저장했습니다"}));
-    if(!demo) break;
-    await demoWorker("blog-writer","첫 글 초안 쓰기",Object.assign([{tool_name:"Read",tool_input:{file_path:BD+"기획.md"}},{tool_name:"Write",tool_input:{file_path:BD+"초안.md"}}],{msg:"(데모) 초안.md 에 저장했습니다"}));
-    if(!demo) break;
-    await Promise.all([
-      demoWorker("blog-editor","초안 교정",Object.assign([{tool_name:"Read",tool_input:{file_path:BD+"초안.md"}},{tool_name:"Write",tool_input:{file_path:BD+"교정.md"}}],{msg:"(데모) 교정.md 에 저장했습니다"})),
-      demoWorker("blog-designer","썸네일 시안",Object.assign([{tool_name:"Read",tool_input:{file_path:BD+"기획.md"}},{tool_name:"Write",tool_input:{file_path:BD+"썸네일.html"}}],{msg:"(데모) 썸네일.html 에 저장했습니다"})),
-    ]);
-    if(!demo) break;
-    fire("main",{hook_event_name:"Stop"});
-    await sleep(14000);
-  }
-}
-function setDemo(on){
-  demo=on; document.getElementById("demoBanner").style.display=on?"block":"none";
-  document.getElementById("btnDemo").textContent=on?"실시간 보기":"데모 보기";
-  if (on){ hintEl.style.display="none"; location.hash="demo"; runDemo(); }
-  else { history.replaceState(null,"",location.pathname); demoRun++;
-    applyCompany(liveCompany || {name:"나만의 AI 오피스", staff:[]});
-    staff.forEach(s=>{s.state="idle";s.say("커피 마시는 중");s.deliver=false;}); boss.state="idle"; boss.say("지시 기다리는 중"); for(const k in seen) delete seen[k]; }
-  setMode();
 }
 
 /* =====================================================================
@@ -1627,7 +1501,7 @@ function applyCompany(c, opts){
   let list = (c.staff||[]).map(x=>({id:String(x.id||""), name:nfc(x.name)||String(x.id||""), role:nfc(x.role), dept:nfc(x.dept), skills:x.skills||""}))
     .filter(x=>x.id && x.id!=="main" && x.dept);
   // 강의용 보기: 보이기로 한 프로젝트의 부서만 남긴다.
-  if (LEC && !demo){ const f=d=>{ const m=(brain&&brain.map||[]).find(x=>nfc(x[0])===d); return m?nfc(m[1]):d; }; list=list.filter(x=>(roomVisible(x.dept)||roomVisible(f(x.dept))) && !wordHit(x.dept+" "+x.name+" "+x.role)); }
+  if (LEC){ const f=d=>{ const m=(brain&&brain.map||[]).find(x=>nfc(x[0])===d); return m?nfc(m[1]):d; }; list=list.filter(x=>(roomVisible(x.dept)||roomVisible(f(x.dept))) && !wordHit(x.dept+" "+x.name+" "+x.role)); }
   const names = [...new Set(list.map(x=>x.dept))];
   const before = new Set(deptOrder);
   deptOrder = deptOrder.filter(n=>names.includes(n)).concat(names.filter(n=>!before.has(n)));
@@ -1636,7 +1510,7 @@ function applyCompany(c, opts){
   const hadBV = !!BV; BV = brainView(deptOrder);
   if (BV && !hadBV && boss){ boss.state="idle"; boss.tools=0; boss.say("지시 기다리는 중"); boss.changedAt=-1e9; } // 이제 일은 사람 직원이 한다
   const newSkills = buildSkills(opts.celebrate);
-  if (!brain || demo){ people=[]; for (const w of Object.keys(personOf)) delete personOf[w]; for (const w of Object.keys(owner)) delete owner[w]; if (demo){ actFirst=true; actSeen=new Set(); } }
+  if (!brain){ people=[]; for (const w of Object.keys(personOf)) delete personOf[w]; for (const w of Object.keys(owner)) delete owner[w]; }
   document.body.classList.toggle("brain", !!BV); document.body.classList.toggle("noStaff", !list.length);
   DEPT_LIST = deptOrder.map(n=>({name:n, ids:list.filter(x=>x.dept===n).map(x=>x.id)})).concat(BV?BV.rooms:[]);
   arrange(true);
@@ -1682,7 +1556,7 @@ function resetWalks(seated){
 }
 function refreshPanel(){
   let work=0, done=0;
-  if (!demo) for (const a of staff) if (["working","called","waiting"].includes(a.state) && Date.now()-a.lastEventAt>600000){ a.state="idle"; a.say("10분째 소식이 없어요"); }
+  for (const a of staff) if (["working","called","waiting"].includes(a.state) && Date.now()-a.lastEventAt>600000){ a.state="idle"; a.say("10분째 소식이 없어요"); }
   for (const a of [boss,...staff]){
     const r=rows[a.id]; if(!r) continue;
     const chip=r.children[2]; const st=a.state;
@@ -1703,13 +1577,12 @@ function refreshPanel(){
 }
 function setMode(){
   const m=document.getElementById("mode");
-  if (demo){ m.className="mode demo"; m.textContent="데모 모드 (가짜 데이터)"; }
-  else if (gotAny){ m.className="mode live"; m.textContent="실시간 연결됨"; hintEl.style.display="none"; }
+  if (gotAny){ m.className="mode live"; m.textContent="실시간 연결됨"; hintEl.style.display="none"; }
   else { m.className="mode wait"; m.textContent="출근 기록 기다리는 중"; }
 }
 function showBriefing(text, by){
   document.getElementById("briefText").textContent=text;
-  document.getElementById("briefBy").textContent=by+(demo?" (데모)":"");
+  document.getElementById("briefBy").textContent=by;
   const b=document.getElementById("briefing"); b.style.display="none"; void b.offsetWidth; b.style.display="block";
   clearTimeout(showBriefing.t); showBriefing.t=setTimeout(()=>b.style.display="none", 25000);
 }
@@ -1719,17 +1592,12 @@ cv.addEventListener("mousemove",ev=>{
   cv.style.cursor=hover?"pointer":"default";
 });
 cv.addEventListener("mouseleave",()=>hover=null);
-document.getElementById("btnDemo").onclick=()=>setDemo(!demo);
-document.getElementById("btnDemo2").onclick=()=>setDemo(true);
 document.getElementById("btnBrief").onclick=()=>document.getElementById("briefing").style.display="none";
-document.getElementById("btnBare").onclick=()=>{ document.body.classList.toggle("bare"); };
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") document.body.classList.remove("bare"); });
-if (location.hash.includes("bare")) document.body.classList.add("bare");
 
 // 시작: 명부를 받기 전에는 팀장 혼자 있는 빈 회사로 시작한다
 applyCompany({name:"나만의 AI 오피스", staff:[]});
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ drawBackground(); });
-// 창 크기, 화면 배율(다른 모니터로 옮김, 확대/축소), "화면만 크게"가 바뀌면 캔버스를 다시 맞춘다.
+// 창 크기, 화면 배율(다른 모니터로 옮김, 확대/축소)이 바뀌면 캔버스를 다시 맞춘다.
 // 창 모양이 바뀌어 격자 열 수가 달라지면 방 배치도 다시 짠다.
 function refit(){
   const seated = new Set([boss,...staff].filter(a=>a.seated()));
@@ -1742,8 +1610,8 @@ if (window.ResizeObserver) new ResizeObserver(refit).observe(document.querySelec
 requestAnimationFrame(frame);
 setInterval(refreshPanel, 250);
 setInterval(poll, 1000); poll();
-setTimeout(()=>{ if(!gotAny && !demo) hintEl.style.display="block"; }, 3500);
-if (location.hash.includes("demo")) setDemo(true); else setMode();
+setTimeout(()=>{ if(!gotAny) hintEl.style.display="block"; }, 3500);
+setMode();
 </script>
 </body>
 </html>
