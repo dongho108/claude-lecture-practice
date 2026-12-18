@@ -49,7 +49,7 @@ github.com/dongho108/claude-lecture-practice 저장소의 shop/완성본-디자�
 
 설치 뒤 클로드 코드를 껐다 켜고, 회사로 쓸 폴더에서 `/my-ai-office:setup-company` 를 입력합니다. 자세한 사용법은 `plugins/my-ai-office/README.md` 에 있습니다.
 
-Codex에서는 터미널에서 이렇게 설치합니다. Codex에서 쓰는 방법과 다른 점도 같은 README에 있습니다.
+Codex CLI에서는 터미널에서 이렇게 설치합니다. ChatGPT 데스크톱 앱에서 설치하는 순서와 클로드 코드와 다른 점도 같은 README에 있습니다.
 
 ```
 codex plugin marketplace add dongho108/claude-lecture-practice

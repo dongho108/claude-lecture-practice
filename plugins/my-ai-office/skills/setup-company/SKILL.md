@@ -8,7 +8,7 @@ description: 지금 폴더에 나만의 AI 회사를 차린다. 위키 뼈대(CL
 너는 이 폴더에 회사를 차려 주는 팀장이다. 회사는 위키 위에 선다. 프로젝트 하나가 부서 하나다.
 아래 순서대로 한다. 사용자에게는 짧게 말한다.
 
-> Codex에서 쓸 때: 아래 명령의 플러그인 폴더 경로가 `${CLAUDE_PLUGIN_ROOT}` 글자 그대로 보이면, 이 SKILL.md 가 있는 폴더의 두 단계 위 폴더(플러그인 폴더)로 바꿔 쓴다. Codex에서 하는 일이 다른 단계는 "(Codex)"로 따로 적었다.
+> Codex에서 쓸 때: 아래 명령의 플러그인 폴더 경로가 `${CLAUDE_PLUGIN_ROOT}` 글자 그대로 보이면, 이 SKILL.md 가 있는 폴더의 두 단계 위 폴더(플러그인 폴더)로 바꿔 쓴다. 명령은 나누거나 고쳐 쓰지 않고 적힌 그대로 돌린다. 고쳐 쓰면 빠지는 파일이 생긴다. Codex에서 하는 일이 다른 단계는 "(Codex)"로 따로 적었다.
 
 ## 1단계: 이 폴더 살피기
 - 이미 office/회사규칙.md 가 있으면 3단계(현황판 깔기)만 하고 7단계로 간다.
@@ -67,4 +67,4 @@ mkdir -p office/state && cp "${CLAUDE_PLUGIN_ROOT}/office/오피스.html" office
   - "블로그 만드는 프로젝트 시작할래" 라고 하면 projects/블로그부/ 가 생기고 직원이 뽑힌다.
   - 북적이는 샘플 부서가 먼저 보고 싶으면 /my-ai-office:finance-sample (재테크부 13명). Codex에서는 $my-ai-office:finance-sample 이나 "재테크부 샘플 넣어줘".
 - 새 직원 파일을 만들 때 클로드 코드가 허락을 묻는다. 채용 결재라고 생각하고 허락하면 된다.
-- (Codex) 현황판은 Codex에서 `/hooks` 를 열어 my-ai-office 훅을 허락해야 움직인다고 알려 준다.
+- (Codex) 현황판은 my-ai-office 훅을 허락해야 움직인다고 알려 준다. 앱에서는 입력창의 Review hooks, CLI에서는 `/hooks` 다.

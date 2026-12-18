@@ -71,26 +71,29 @@ office/오피스.html  # 현황판
 이미 있는 프로젝트를 부서로 쓸 수 있고, 부서 안내서는 그 프로젝트 `agents.md` 끝에 "## AI 부서" 절로 붙습니다.
 
 ## Codex에서 쓰기
-Codex CLI 0.177 기준으로 확인했습니다. 같은 저장소, 같은 플러그인 폴더를 그대로 씁니다.
+ChatGPT 데스크톱 앱에 든 Codex(0.179)와 Codex CLI(0.177)에서 확인했습니다. 같은 저장소, 같은 플러그인 폴더를 그대로 씁니다.
 
-### 설치
-터미널에서 입력합니다.
+### 앱에서 설치
+1. ChatGPT 데스크톱 앱의 Plugins 탭에서 더하기 메뉴를 열고 Add a marketplace 를 고릅니다.
+2. Source 에 `dongho108/claude-lecture-practice` 를 넣고 Add marketplace 를 누릅니다.
+3. 목록에 나온 my-ai-office 를 설치합니다.
 
+### 터미널에서 설치 (Codex CLI)
 ```
 codex plugin marketplace add dongho108/claude-lecture-practice
 codex plugin add my-ai-office@claude-lecture-practice
 ```
 
 ### 시작
-1. 회사로 쓸 폴더에서 `codex` 를 켭니다. 이 폴더를 믿겠냐고 물으면 믿는다고 답합니다. 믿는 폴더여야 직원 설정(`.codex/agents/`)을 읽습니다.
-2. `/hooks` 를 입력해 my-ai-office 훅을 허락합니다. 허락하지 않으면 현황판이 움직이지 않습니다. 플러그인을 새 버전으로 올리면 한 번 더 허락해야 합니다.
-3. `$my-ai-office:setup-company` 를 입력하거나 "회사 차려줘" 라고 말합니다.
+1. 회사로 쓸 폴더를 열고 새 대화를 시작합니다. 이 폴더를 믿겠냐고 물으면 믿는다고 답합니다. 믿는 폴더여야 직원 설정(`.codex/agents/`)을 읽습니다.
+2. my-ai-office 훅을 허락합니다. 앱에서는 입력창의 Review hooks 에서 Allow all, CLI에서는 `/hooks` 입니다. 허락하지 않으면 현황판이 움직이지 않습니다. 플러그인을 새 버전으로 올리면 한 번 더 허락해야 합니다.
+3. "회사 차려줘" 라고 말합니다. `$my-ai-office:setup-company` 를 입력해도 됩니다.
 
 클로드 코드와 같은 위키와 현황판이 깔리고, Codex가 읽는 `AGENTS.md` 가 하나 더 생깁니다. `AGENTS.md` 는 "CLAUDE.md 와 회사 규칙을 읽고 따르라"는 안내만 담고 있어서 규칙은 한 곳에서만 고치면 됩니다.
 
 ### 클로드 코드와 다른 점
 - 직원 원본은 똑같이 `.claude/agents/<이름>.md` 입니다. Codex는 이 형식을 못 읽어서, 팀장이 직원을 뽑을 때마다 `scripts/codex-agents.sh` 로 `.codex/agents/<이름>.toml` 을 만들어 둡니다. Codex가 `.codex` 폴더를 보호하기 때문에 이때 허락 창이 한 번 뜹니다. 채용 결재라고 생각하고 허락하면 됩니다. 직원을 손으로 고쳤다면 원본 `.md` 를 고치고 "직원 설정 다시 만들어줘" 라고 하면 됩니다.
-- 새로 뽑은 직원은 Codex를 다시 켜야(`codex resume --last`) 부를 수 있습니다.
+- 새로 뽑은 직원은 새 대화를 열어야 부를 수 있습니다.
 - 직원 모델은 따로 정하지 않고 팀장과 같은 모델을 생각 수준 낮음(low)으로 씁니다. 직원 파일의 `model: haiku` 와 `tools` 줄은 Codex에서 쓰이지 않습니다.
 - 허락 창 줄이기(6단계)는 클로드 코드 설정이라 Codex에서는 건너뜁니다. 허락은 Codex 승인 설정을 따릅니다.
 - 동시에 일하는 직원은 기본 3명까지입니다. 재테크부 조사팀처럼 8명이 함께 일하는 부서는 3명씩 나눠 일합니다.
